@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zenith Signer — التثبيت</title>
+<style>
+  body { font-family: -apple-system, system-ui, sans-serif; margin: 0; background: #0b0f1a; color: #eef2ff; }
+  main { max-width: 640px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 2rem; margin-bottom: 4px; }
+  .badge { display: inline-block; background: #123524; color: #7ee2a8; border-radius: 999px; padding: 4px 12px; font-size: .9rem; }
+  .card { background: #141b2e; border: 1px solid #26304d; border-radius: 16px; padding: 20px; margin: 20px 0; }
+  a.button { display: block; text-align: center; background: #2f6bff; color: #fff; text-decoration: none;
+             border-radius: 12px; padding: 14px; font-weight: 700; margin: 12px 0; }
+  code, pre { direction: ltr; text-align: left; background: #0b0f1a; border-radius: 8px; }
+  pre { padding: 12px; overflow-x: auto; }
+  .warn { color: #ffb86b; }
+  li { margin: 8px 0; line-height: 1.7; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Zenith Signer</h1>
+  <p>موقّع IPA على جهازك نفسه، بحساب Apple الخاص بك، بواجهة عربية.</p>
+  <p><span class="badge">لا تحديث إجباري أبداً</span></p>
+
+  <section class="card">
+    <h2>التنزيل</h2>
+    <a class="button" href="https://github.com/redalredglloicl-blip/Zenith-Signer/releases">تنزيل أحدث IPA غير موقّع من الإصدارات</a>
+    <p>المستودع خاص حالياً، لذا يتطلب التنزيل تسجيل الدخول إلى GitHub بحسابك. لن يُنشر علناً إلا بموافقتك.</p>
+  </section>
+
+  <section class="card">
+    <h2>التثبيت الأول عبر a-Shell</h2>
+    <pre>curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh -o install.sh
+sh install.sh</pre>
+    <p class="warn">أثناء خصوصية المستودع لن يعمل رابط raw دون مصادقة GitHub؛ عندها نزّل السكربت وIPA وأنت مسجّل الدخول وضعهما في مجلد a-Shell Documents ثم شغّل <code>sh install.sh</code>.</p>
+  </section>
+
+  <section class="card">
+    <h2>الخطوات</h2>
+    <ol>
+      <li>فعّل Developer Mode: الإعدادات ← الخصوصية والأمان ← وضع المطوّر، ثم أعد تشغيل الجهاز.</li>
+      <li>فعّل LocalDevVPN وابقِه متصلاً أثناء التوقيع والتثبيت والتجديد.</li>
+      <li>وقّع الـ IPA مرة واحدة بالموقّع الحالي بنفس الـ Bundle ID: <code>com.zenith.signer</code></li>
+      <li>خانات App ID المتبقية لديك 0: لا تنشئ Bundle ID جديداً. يمكن التضحية بـ ZenithTestApp / ZenithSigner التجريبيين إن لزم، ولا تحذف Zenith Studio ولا E-Sign.</li>
+      <li>افتح Zenith Signer، استورد ملف الاقتران، وسجّل الدخول بحساب Apple على الجهاز فقط.</li>
+      <li>يجدّد التطبيق نفسه وتطبيقاتك قبل انتهاء الأيام السبعة، معيداً استخدام نفس خانة App ID.</li>
+    </ol>
+    <p class="warn">لا تُدخل كلمة مرور Apple في أي محادثة أبداً — تسجيل الدخول على جهازك فقط.</p>
+  </section>
+</main>
+</body>
+</html>

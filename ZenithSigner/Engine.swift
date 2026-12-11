@@ -24,7 +24,7 @@ switch self { case .message(let text): return text }
 
 typealias EngineLog = (String) -> Void
 typealias VerificationHandler = (@escaping (String?) -> Void) -> Void
-enum KeychainStore {
+enum CertKeychain {
 static func save(_ data: Data, account: String) {
 let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
 kSecAttrAccount as String: account, kSecValueData as String: data,
@@ -42,8 +42,8 @@ return status == errSecSuccess ? item as? Data : nil
 }
 }
 
-final class SigningEngine {
-static let shared = SigningEngine()
+final class AltSignMinimuxerEngine {
+static let shared = AltSignMinimuxerEngine()
 private var minimuxerStarted = false
 private init() {}
 
@@ -124,9 +124,9 @@ func ensureCertificate(auth: ZenithSession,
 log: EngineLog) async throws -> ALTCertificate {
 let existing = try await ALTAppleAPI.shared.fetchCertificates(team: auth.team,
 session: auth.session, types: [.iosDevelopment])
-if let serialData = KeychainStore.load(account: "zenith.cert.serial"),
+if let serialData = CertKeychain.load(account: "zenith.cert.serial"),
 let serial = String(data: serialData, encoding: .utf8),
-let privateKey = KeychainStore.load(account: "zenith.cert.privateKey"),
+let privateKey = CertKeychain.load(account: "zenith.cert.privateKey"),
 let match = existing.first(where: { $0.serialNumber == serial }) {
 log("Reusing existing certificate " + serial)
 return ALTCertificate(x509: match, privateKey: privateKey)
@@ -143,9 +143,9 @@ continuation.resume(throwing: error ?? EngineError.message("Certificate creation
 }
 }
 if let privateKey = certificate.privateKey {
-KeychainStore.save(privateKey, account: "zenith.cert.privateKey")
+CertKeychain.save(privateKey, account: "zenith.cert.privateKey")
 }
-KeychainStore.save(Data(certificate.serialNumber.utf8),
+CertKeychain.save(Data(certificate.serialNumber.utf8),
 account: "zenith.cert.serial")
 log("Certificate ready: " + certificate.serialNumber)
 return certificate
@@ -384,7 +384,7 @@ func wirelessPair(pinHandler: @escaping (String) -> Void,
 log: EngineLog) async throws -> URL {
 let documents = FileManager.default.urls(for: .documentDirectory,
 in: .userDomainMask)[0]
-let pairingURL = documents.appendingPathComponent("pairingFile.plist")
+let pairingURL = documents.appendingPathComponent("pairing.plist")
 Minimuxer.shared.network.start()
 return try await withCheckedThrowingContinuation { continuation in
 var finished = false

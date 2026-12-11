@@ -26,7 +26,7 @@ struct ContentView: View {
         } message: {
             Text(store.statusMessage ?? "")
         }
-        .task { await store.checkLoopback() }
+        .task { await store.checkLoopbackReal() }
     }
 }
 
@@ -56,7 +56,7 @@ struct AppsView: View {
                              ? "LocalDevVPN متصل (10.7.0.1)"
                              : "LocalDevVPN غير متصل — فعّله قبل التوقيع أو التجديد")
                         Spacer()
-                        Button("فحص") { Task { await store.checkLoopback() } }
+                        Button("فحص") { Task { await store.checkLoopbackReal() } }
                     }
                     HStack {
                         Text("خانات App ID المتبقية")

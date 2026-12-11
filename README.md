@@ -11,7 +11,7 @@
 ## ما هو منفّذ الآن
 
 - واجهة SwiftUI عربية RTL: التطبيقات / التوقيع / الحساب / حول.
-- قائمة تطبيقات مثبتة مع تاريخ انتهاء الصلاحية (7 أيام) والأيام المتبقية وزر توقيع/تجديد، بما فيها التجديد الذاتي لـ Zenith Signer نفسه (`com.zenith.signer`).
+- قائمة تطبيقات مثبتة مع تاريخ انتهاء الصلاحية (7 أيام) والأيام المتبقية وزر توقيع/تجديد، بما فيها التجديد الذاتي لـ Zenith Signer نفسه (`com.redmod`).
 - تنبيهات تجديد قبل يومين ويوم واحد من الانتهاء.
 - استيراد IPA وقراءة الـ Bundle ID والاسم والإصدار الحقيقيين من `Info.plist` داخل الـ IPA (قارئ zip أصلي).
 - منطق خانات App ID (`AppIDSlotPolicy`): إعادة استخدام خانة موجودة، أو استهلاك خانة جديدة مع تحذير، أو الحظر عند 0 خانات لـ Bundle ID جديد.
@@ -40,13 +40,13 @@ AltSign (من AltStore) وSideStore/minimuxer مرخّصة بـ AGPL-3.0، وlib
 - iOS 27.3، خانات App ID المتبقية: **0**.
 - يمكن التضحية بـ ZenithTestApp / ZenithSigner التجريبيين إن لزم.
 - يُحافَظ على Zenith Studio وE-Sign.
-- لذلك يجب أن يعيد أول تثبيت استخدام Bundle ID موجود (`com.zenith.signer`) وألا ينشئ خانة جديدة.
+- لذلك يجب أن يعيد أول تثبيت استخدام Bundle ID موجود (`com.redmod`) وألا ينشئ خانة جديدة.
 
 ## التثبيت الأول
 
 راجع `docs/index.html` و`scripts/install.sh`. باختصار: فعّل Developer Mode، فعّل LocalDevVPN، وقّع الـ IPA غير الموقّع مرة واحدة بالموقّع الحالي بنفس الـ Bundle ID، ثم افتح Zenith Signer واستورد ملف الاقتران وسجّل الدخول على الجهاز فقط.
 
-المستودع خاص؛ روابط raw وReleases وGitHub Pages العامة تتطلب إما تسجيل الدخول إلى GitHub أو موافقة صريحة لاحقة على جعله عاماً مؤقتاً.
+- المستودع عام بقرار المالك حتى تعمل صفحة التثبيت وروابط التنزيل، ولا يُعاد خاصاً.
 
 ## البناء
 
@@ -59,3 +59,9 @@ xcodebuild -project ZenithSigner.xcodeproj -scheme ZenithSigner -configuration R
 أو ادفع إلى `main` فيبني GitHub Actions الـ IPA غير الموقّع وينشره في Releases.
 # Zenith-Signer
 Zenith Signer — موقّع IPA على الجهاز بواجهة عربية RTL، بدون تحديث إجباري أبداً
+
+## صفحة التثبيت
+
+- https://redalredglloicl-blip.github.io/Zenith-Signer/
+- معرّف الحزمة: `com.redmod`
+- تنزيل آخر IPA: https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa

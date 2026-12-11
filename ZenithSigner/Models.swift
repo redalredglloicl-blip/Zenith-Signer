@@ -85,6 +85,6 @@ enum AppIDSlotPolicy {
 /// Suggested bundle ID for Zenith Signer itself so self-refresh reuses
 /// the same slot forever instead of burning a new one each week.
 enum ZenithIdentity {
-    static let selfBundleID = "com.zenith.signer"
+    static let selfBundleID = "com.redmod"
     static let selfName = "Zenith Signer"
 }

@@ -63,7 +63,7 @@ cat <<'EOF'
 1. فعّل Developer Mode: الإعدادات ← الخصوصية والأمان ← وضع المطوّر، ثم أعد التشغيل.
 2. فعّل LocalDevVPN وابقِه متصلاً.
 3. وقّع ZenithSigner-unsigned.ipa مرة واحدة بالموقّع الحالي لديك،
-   مستخدماً نفس الـ Bundle ID: com.zenith.signer
+   مستخدماً نفس الـ Bundle ID: com.redmod
    - خانات App ID لديك 0: لا تنشئ Bundle ID جديداً.
    - يمكن التضحية بـ ZenithTestApp / ZenithSigner التجريبيين إن لزم.
    - لا تحذف Zenith Studio ولا E-Sign.

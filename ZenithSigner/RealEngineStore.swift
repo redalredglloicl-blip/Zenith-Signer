@@ -1,5 +1,7 @@
 import Foundation
 import UIKit
+import AltSign
+import Minimuxer
 
 final class VerificationBridge {
 static let shared = VerificationBridge()

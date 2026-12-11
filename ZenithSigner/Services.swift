@@ -103,7 +103,7 @@ private final class ResumeOnceBox {
 // MARK: - Keychain (device only)
 
 enum KeychainStore {
-    private static let service = "com.zenith.signer.appleid"
+    private static let service = "com.redmod.appleid"
 
     static func savePassword(_ password: String, account: String) {
         let query: [String: Any] = [
@@ -267,7 +267,7 @@ final class AppStore: ObservableObject {
     @Published var loopbackUp: Bool? = nil
     @Published var statusMessage: String? = nil
 
-    private let engine: SigningEngine = PendingSigningEngine()
+    private let engine: SigningEngine = RealPlaceholderSigningEngine()
     private let defaults = UserDefaults.standard
 
     init() { load() }
@@ -365,7 +365,7 @@ final class AppStore: ObservableObject {
     /// loopback and account preconditions before touching the backend.
     func refresh(_ app: InstalledApp, password: String) async {
         do {
-            if case .blockedNoSlots = decision(for: app.bundleID) { throw ZenithError.noSlots }
+            if case .blockedNoSlots = decision(for: app.bundleID), (UserDefaults.standard.string(forKey: "zenith.reuseBundleID") ?? "").isEmpty, !app.isSelf { throw ZenithError.noSlots }
             guard pairingImported else { throw ZenithError.pairingMissing }
             guard !appleID.isEmpty, !password.isEmpty else { throw ZenithError.accountMissing }
             guard await LoopbackChecker.check() else { throw ZenithError.loopbackUnavailable }

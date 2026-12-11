@@ -17,10 +17,13 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Clone minimuxer (local package)
+      - name: Clone local packages
         run: |
           git clone --depth 1 --branch develop https://github.com/SideStore/minimuxer Dependencies/minimuxer
           git -C Dependencies/minimuxer submodule update --init --recursive || true
+          git clone --depth 1 --branch develop https://github.com/SideStore/AltSign Dependencies/AltSign
+          sed -i '' 's/"OpenSSL"/"OpenSSLAltSign"/g' Dependencies/AltSign/Package.swift
+          grep -n OpenSSL Dependencies/AltSign/Package.swift
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project

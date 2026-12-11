@@ -7,8 +7,7 @@ packages:
     url: https://github.com/SideStore/AltSign
     branch: develop
   Minimuxer:
-    url: https://github.com/SideStore/minimuxer
-    branch: develop
+    path: Dependencies/minimuxer
   ZIPFoundation:
     url: https://github.com/weichsel/ZIPFoundation
     from: 0.9.19

@@ -1,0 +1,57 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ZenithSigner/**"
+      - "project.yml"
+      - ".github/workflows/build-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project ZenithSigner.xcodeproj \
+            -scheme ZenithSigner \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
+          echo "App bundle: $APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -r ZenithSigner-unsigned.ipa Payload
+          shasum -a 256 ZenithSigner-unsigned.ipa | tee ZenithSigner-unsigned.ipa.sha256
+          ls -lh ZenithSigner-unsigned.ipa
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZenithSigner-unsigned-ipa
+          path: |
+            ZenithSigner-unsigned.ipa
+            ZenithSigner-unsigned.ipa.sha256
+      - name: Publish release with download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0-build.${{ github.run_number }}"
+          gh release create "$TAG" ZenithSigner-unsigned.ipa ZenithSigner-unsigned.ipa.sha256 \
+            --title "Zenith Signer $TAG (unsigned IPA)" \
+            --notes "Unsigned IPA. Sign it on-device with your own Apple Account. No forced update, ever."

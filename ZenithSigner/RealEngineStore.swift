@@ -1,0 +1,172 @@
+import Foundation
+import UIKit
+
+final class VerificationBridge {
+static let shared = VerificationBridge()
+var handler: ((String?) -> Void)?
+var onRequest: (() -> Void)?
+func request(handler: @escaping (String?) -> Void) {
+self.handler = handler
+onRequest?()
+}
+func submit(_ code: String?) {
+let current = handler
+handler = nil
+current?(code)
+}
+}
+
+extension AppStore {
+func engineLog(_ text: String) {
+Task { @MainActor in self.message = text }
+}
+func submitVerificationCode(_ code: String) {
+let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+VerificationBridge.shared.submit(trimmed.isEmpty ? nil : trimmed)
+message = "Verification code submitted"
+}
+func pairingFileURL() -> URL {
+let documents = FileManager.default.urls(for: .documentDirectory,
+in: .userDomainMask)[0]
+return documents.appendingPathComponent("pairingFile.plist")
+}
+func startMinimuxerFromPairing() throws {
+let url = pairingFileURL()
+guard FileManager.default.fileExists(atPath: url.path) else {
+throw EngineError.message("Pairing file missing. Import it or use wireless pairing.")
+}
+try SigningEngine.shared.startMinimuxer(pairingFile: url) { text in
+self.engineLog(text)
+}
+loopbackReady = SigningEngine.shared.minimuxerReady()
+}
+func authenticatedSession() async throws -> ZenithSession {
+let email = account.email.trimmingCharacters(in: .whitespacesAndNewlines)
+guard !email.isEmpty else {
+throw EngineError.message("Enter your Apple ID first")
+}
+guard let password = KeychainStore.password(), !password.isEmpty else {
+throw EngineError.message("Enter your Apple password on this device first")
+}
+VerificationBridge.shared.onRequest = { [weak self] in
+Task { @MainActor in
+self?.message = "Enter the 6-digit Apple verification code below"
+}
+}
+let auth = try await SigningEngine.shared.authenticate(
+appleID: email, password: password, verification: { handler in
+VerificationBridge.shared.request(handler: handler)
+}, log: { text in self.engineLog(text) })
+account.isSignedIn = true
+account.teamName = auth.team.name
+saveState()
+return auth
+}
+func prepareDeviceAndCertificate(auth: ZenithSession) async throws -> ALTCertificate {
+try startMinimuxerFromPairing()
+try await SigningEngine.shared.waitForMinimuxer { text in
+self.engineLog(text)
+}
+loopbackReady = true
+let udid = try await SigningEngine.shared.deviceUDID { text in
+self.engineLog(text)
+}
+UserDefaults.standard.set(udid, forKey: "zenith.udid")
+_ = try await SigningEngine.shared.ensureDevice(udid: udid,
+name: UIDevice.current.name, auth: auth) { text in
+self.engineLog(text)
+}
+return try await SigningEngine.shared.ensureCertificate(auth: auth) { text in
+self.engineLog(text)
+}
+}
+}
+extension AppStore {
+func signAndInstallReal(app: SignedApp) {
+if isRefreshing { return }
+isRefreshing = true
+message = "Signing and installing " + app.name
+Task { @MainActor in
+defer { self.isRefreshing = false }
+do {
+let auth = try await self.authenticatedSession()
+let certificate = try await self.prepareDeviceAndCertificate(auth: auth)
+let documents = FileManager.default.urls(for: .documentDirectory,
+in: .userDomainMask)[0]
+let ipa = documents.appendingPathComponent("ImportedIPAs")
+.appendingPathComponent(app.fileName)
+guard FileManager.default.fileExists(atPath: ipa.path) else {
+throw EngineError.message("Imported IPA file missing: " + app.fileName)
+}
+let reuse = UserDefaults.standard.string(forKey: "zenith.reuseBundleID") ?? ""
+let allowCreate = UserDefaults.standard.bool(forKey: "zenith.allowCreateAppID")
+let expiry = try await SigningEngine.shared.signAndInstall(
+ipa: ipa, auth: auth, certificate: certificate,
+reuseBundleID: reuse, allowCreateAppID: allowCreate) { text in
+self.engineLog(text)
+}
+if let index = self.apps.firstIndex(where: { $0.id == app.id }) {
+self.apps[index].expiryDate = expiry
+self.apps[index].status = .active
+}
+self.saveState()
+self.message = "Signed and installed: " + app.name
+} catch {
+self.message = error.localizedDescription
+}
+}
+}
+func selfRefreshReal() {
+if isRefreshing { return }
+isRefreshing = true
+message = "Self-refresh started"
+Task { @MainActor in
+defer { self.isRefreshing = false }
+do {
+let auth = try await self.authenticatedSession()
+let certificate = try await self.prepareDeviceAndCertificate(auth: auth)
+let expiry = try await SigningEngine.shared.selfRefresh(
+auth: auth, certificate: certificate) { text in
+self.engineLog(text)
+}
+UserDefaults.standard.set(expiry, forKey: "zenith.selfExpiry")
+self.message = "Self-refresh requested, profile expires " +
+String(describing: expiry)
+} catch {
+self.message = error.localizedDescription
+}
+}
+}
+func wirelessPairReal() {
+message = "Wireless pairing started"
+Task { @MainActor in
+do {
+let url = try await SigningEngine.shared.wirelessPair(
+pinHandler: { pin in
+Task { @MainActor in
+self.message = "Pairing PIN: " + pin
+}
+}, log: { text in self.engineLog(text) })
+self.pairing.fileName = url.lastPathComponent
+self.pairing.isPaired = true
+self.pairing.lastChecked = Date()
+self.saveState()
+try self.startMinimuxerFromPairing()
+self.checkLoopback()
+self.message = "Wireless pairing complete"
+} catch {
+self.message = error.localizedDescription
+}
+}
+}
+func checkLoopbackReal() {
+do {
+try startMinimuxerFromPairing()
+loopbackReady = SigningEngine.shared.minimuxerReady()
+message = loopbackReady ? "minimuxer ready" :
+"minimuxer started, enable LocalDevVPN and retry"
+} catch {
+message = error.localizedDescription
+}
+}
+}

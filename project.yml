@@ -4,8 +4,7 @@ deploymentTarget:
   iOS: "17.0"
 packages:
   AltSign:
-    url: https://github.com/SideStore/AltSign
-    branch: develop
+    path: Dependencies/AltSign
   Minimuxer:
     path: Dependencies/minimuxer
   ZIPFoundation:

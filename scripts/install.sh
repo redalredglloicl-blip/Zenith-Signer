@@ -12,7 +12,7 @@
 # copy ZenithSigner-unsigned.ipa into a-Shell's Documents first.
 set -eu
 
-IPA_URL="${1:-${ZENITH_IPA_URL:-}}"
+IPA_URL="${1:-${ZENITH_IPA_URL:-https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa}}"
 EXPECTED_SHA256="${2:-${ZENITH_IPA_SHA256:-}}"
 DEST="${HOME}/Documents/ZenithSigner-unsigned.ipa"
 mkdir -p "${HOME}/Documents"

@@ -1,0 +1,1 @@
+{name: Patch, on: {workflow_dispatch: null}, permissions: {contents: write}, jobs: {patch: {runs-on: ubuntu-latest, steps: [{uses: actions/checkout@v4}, {name: Apply, run: "python3 tools_patch.py && rm tools_patch.py .github/workflows/patch.yml && git config user.name github-actions && git config user.email actions@github.com && git add -A && git commit -m patch && git push"}]}}}

@@ -17,6 +17,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Clone minimuxer (local package)
+        run: |
+          git clone --depth 1 --branch develop https://github.com/SideStore/minimuxer Dependencies/minimuxer
+          git -C Dependencies/minimuxer submodule update --init --recursive || true
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
@@ -51,7 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0-build.${{ github.run_number }}"
+          TAG="v1.1.0-build.${{ github.run_number }}"
           gh release create "$TAG" ZenithSigner-unsigned.ipa ZenithSigner-unsigned.ipa.sha256 \
             --title "Zenith Signer $TAG (unsigned IPA)" \
-            --notes "Unsigned IPA. Sign it on-device with your own Apple Account. No forced update, ever."
+            --notes "Unsigned IPA (com.redmod). Sign it on-device with your own Apple Account. No forced update, ever."

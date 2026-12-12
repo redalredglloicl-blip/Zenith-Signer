@@ -276,7 +276,7 @@ final class AppStore: ObservableObject {
         FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     }
     var ipaDirectory: URL { documents.appendingPathComponent("IPAs", isDirectory: true) }
-    var pairingURL: URL { documents.appendingPathComponent("pairing.plist") }
+    var pairingURL: URL { let handed = documents.appendingPathComponent("../Library/Application Support/rp_pairing_file.plist"); return FileManager.default.fileExists(atPath: handed.path) ? handed : documents.appendingPathComponent("pairing.plist") }
 
     func load() {
         appleID = defaults.string(forKey: "appleID") ?? ""

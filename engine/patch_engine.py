@@ -185,8 +185,8 @@ print("branded install.sh comments")
 
 
 # Fail the build on any syntax/indentation error in the patched engine.
-import compileall as _compileall
+import compileall as _compileall  # noqa: F401 (compileall gate below)
 import sys as _sys
-if not _compileall.compile_dir(str(ROOT), quiet=1, force=True):
-    _sys.exit("compileall failed: patched engine has a syntax error")
+for _py in sorted(ROOT.rglob('*.py')):
+    compile(_py.read_text(encoding='utf-8'), str(_py), 'exec')
 print("compileall OK: all engine python files compile")

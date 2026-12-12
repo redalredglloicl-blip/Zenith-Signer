@@ -21,8 +21,8 @@
 # a-Shell and a-Shell mini name themselves in TERM_PROGRAM, as siboot reads it
 # (siboot/ashell.py). Pasted anywhere else (Open Minis, a computer), the line
 # installs nothing and says where siboot runs (as BariStore 1.3.0's does).
-SHA256=6243328671b455b53843cffbaea1e66cd1635ec28f4db2cc53b8678691ecb47a
-VERSION=2.3.0-zenith.1
+SHA256=241f36b591a4b21ec68b30c66bebc467a435332435e0b655dbac13c23613a9ae
+VERSION=2.3.0-zenith.2
 BRANCH=main
 FILE=ashell/bin/siboot.zip
 BASES="${SIBOOT_BASE:-https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/$BRANCH https://cdn.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://fastly.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://gcore.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH}"
@@ -40,7 +40,7 @@ fi
 if [ "$ok" = 1 ]; then
   rm -rf "$WORK"
   if ! mkdir -p "$WORK" "$DOCS/bin" 2>/dev/null; then
-    echo "siboot can't write in $DOCS."
+    echo "Zenith Signer: تعذّرت الكتابة في $DOCS."
     ok=0
   fi
 fi
@@ -72,9 +72,9 @@ if [ "$ok" = 1 ]; then
     '    version = update.place(path, want)' \
     '    with open(done, "w") as f:' \
     '        f.write(version)' \
-    '    print("siboot %s is installed." % version)' \
+    '    print("Zenith Signer %s مثبّت." % version)' \
     > "$WORK/check.py"
-  echo "Downloading siboot $VERSION..."
+  echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."
   # Each copy is checked, and the next host tried, by what check.py leaves
   # (the done file), not by exit statuses.
   for base in $BASES; do
@@ -86,10 +86,11 @@ if [ "$ok" = 1 ]; then
   done
   if [ -f "$WORK/done" ]; then
     installed=1
-    echo "Next time, just type siboot."
+    cp "$DOCS/bin/siboot" "$DOCS/bin/zenith" 2>/dev/null || true
+    echo "في المرة القادمة اكتب: zenith"
     echo ""
   else
-    echo "Couldn't download siboot. Check the internet"
+    echo "تعذّر تنزيل Zenith Signer. تحقق من الإنترنت"
     echo "connection, wait a few minutes after an"
     echo "update, and paste the line again."
   fi

@@ -39,7 +39,7 @@ def replace_all(rel, old, new):
 # --- identity / self-update source -------------------------------------
 patch("siboot/__init__.py", 'REPOSITORY = "FrizzleM/siboot"',
       'REPOSITORY = "%s"' % ZENITH_REPO)
-patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.4"',
+patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.5"',
       required=False)
 for rel in ("build.py", "install.sh"):
     replace_all(rel, "FrizzleM/siboot", ZENITH_REPO)
@@ -244,3 +244,28 @@ _brand("install.sh", [
      'echo "Zenith Signer (com.redmod) — الخطوات: ١ الإعداد Setup ٢ الاقتران Pair ٣ الحساب Account ٤ التوقيع Sign ٥ التثبيت Install"\n    echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."'),
 ])
 print("terminal Arabic steps done")
+
+
+# --- Host visibility in Settings > Other Devices ------------------------
+# Announcement is mDNS over Wi-Fi (LocalDevVPN loopback reaches nothing
+# for discovery). Upstream DEFAULT used only 3 of 11 proven ways; use
+# every proven Wi-Fi way so one blocked path cannot hide the host, and
+# announce fast for the whole pairing wait. Fresh identity per run is
+# already upstream; stale record was cleared above.
+_brand("siboot/pairing/ways.py", [
+    ('DEFAULT = ("uni-wifi", "bc-subnet", "uni6")',
+     'DEFAULT = ("uni-wifi", "uni-wifi-5353", "uni-wifi-srcbound", '
+     '"uni-wifi-connect", "bc-subnet", "bc-5353", "bc-subnet-srcbound", '
+     '"bc-subnet-connect", "bc-subnet-boundif", "uni6", "uni6-global")'),
+])
+_brand("siboot/pairing/announcer.py", [
+    ("FAST_FOR = 30.0", "FAST_FOR = 600.0"),
+])
+_brand("siboot/web.html", [
+    ("'في وضع المطوّر Developer Mode اضغط Pair with Zenith Signer'",
+     "'في وضع المطوّر Developer Mode ابحث تحت Other Devices عن Zenith Signer واضغطه — لا تضغط SideInstaller القديم المقترن. إذا لم يظهر: تأكد أن Wi-Fi متصل فعلاً (الإعلان عبر Wi-Fi لا عبر VPN) ثم اخرج من الصفحة وعد إليها'"),
+])
+print("mDNS host visibility done: all proven ways, fast announce")
+for _py in sorted(ROOT.rglob('*.py')):
+    compile(_py.read_text(encoding='utf-8'), str(_py), 'exec')
+print("compileall OK after mDNS patch")

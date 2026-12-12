@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Syntax, copies in sync, pinned hash matches zip
         run: |
-          set -eu
+          set -eux
           sh -n scripts/install.sh
           diff scripts/install.sh docs/install.sh
           diff scripts/install.sh ashell/install.sh

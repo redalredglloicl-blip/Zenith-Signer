@@ -21,8 +21,8 @@
 # a-Shell and a-Shell mini name themselves in TERM_PROGRAM, as Zenith Signer reads it
 # (Zenith Signer/ashell.py). Pasted anywhere else (Open Minis, a computer), the line
 # installs nothing and says where Zenith Signer runs (as Zenith Signer 1.3.0's does).
-SHA256=0c29bcfe05774803dde512a49c7908510433be903dea23bf0c3260f39ca8034b
-VERSION=2.3.0-zenith.3
+SHA256=5e9a018ca4e6f1de13dd008360e9592046310c483ad8bc7564c0c42223b95b75
+VERSION=2.3.0-zenith.4
 BRANCH=main
 FILE=ashell/bin/siboot.zip
 BASES="${SIBOOT_BASE:-https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/$BRANCH https://cdn.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://fastly.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://gcore.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH}"
@@ -74,7 +74,8 @@ if [ "$ok" = 1 ]; then
     '        f.write(version)' \
     '    print("Zenith Signer %s مثبّت." % version)' \
     > "$WORK/check.py"
-  echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."
+  echo "Zenith Signer (com.redmod) — الخطوات: ١ الإعداد Setup ٢ الاقتران Pair ٣ الحساب Account ٤ التوقيع Sign ٥ التثبيت Install"
+    echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."
   # Each copy is checked, and the next host tried, by what check.py leaves
   # (the done file), not by exit statuses.
   for base in $BASES; do

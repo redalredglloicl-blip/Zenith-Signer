@@ -20,10 +20,13 @@ targets:
     dependencies:
       - package: AltSign
         product: AltSign-Static
+        embed: false
       - package: Minimuxer
         product: Minimuxer
+        embed: false
       - package: ZIPFoundation
         product: ZIPFoundation
+        embed: false
     info:
       path: ZenithSigner/Info.plist
       properties:

@@ -1,0 +1,72 @@
+name: Test installer script
+
+# Regression test for the [4/4] hang: install.sh must start the local
+# server, open http://127.0.0.1:<port>/installer.html via a-Shell's
+# `internalbrowser` command (not `open`, which opens files), serve the
+# page, and keep running in the foreground until stopped.
+on:
+  push:
+    paths:
+      - "scripts/install.sh"
+      - ".github/workflows/test-installer.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-sh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax check
+        run: sh -n scripts/install.sh
+      - name: Run installer with stubbed a-Shell browser
+        run: |
+          set -eu
+          work="$(mktemp -d)"
+          mkdir -p "$work/bin" "$work/home"
+          cat > "$work/bin/curl" <<'EOF'
+          #!/bin/sh
+          out=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -o) out="$2"; shift 2 ;;
+              *) shift ;;
+            esac
+          done
+          case "$out" in
+            *.html) printf '<html>ZENITH-INSTALLER-OK</html>\n' > "$out" ;;
+            *) printf 'dummy-ipa' > "$out" ;;
+          esac
+          EOF
+          cat > "$work/bin/internalbrowser" <<EOF
+          #!/bin/sh
+          echo "\$1" > "$work/opened-url.txt"
+          EOF
+          chmod +x "$work/bin/curl" "$work/bin/internalbrowser"
+          HOME="$work/home" PATH="$work/bin:$PATH" sh scripts/install.sh > "$work/install.log" 2>&1 &
+          pid=$!
+          trap 'kill $pid 2>/dev/null || true' EXIT
+          for i in $(seq 1 100); do
+            [ -f "$work/opened-url.txt" ] && break
+            sleep 0.2
+          done
+          cat "$work/install.log"
+          test -f "$work/opened-url.txt"
+          url="$(cat "$work/opened-url.txt")"
+          echo "internalbrowser opened: $url"
+          case "$url" in
+            http://127.0.0.1:*/installer.html) ;;
+            *) echo "unexpected URL: $url"; exit 1 ;;
+          esac
+          body="$(curl -fsS "$url")"
+          echo "served page: $body"
+          case "$body" in
+            *ZENITH-INSTALLER-OK*) ;;
+            *) echo "installer page was not served"; exit 1 ;;
+          esac
+          kill -0 "$pid"
+          kill "$pid"
+          echo "PASS: server stayed up and page was opened via internalbrowser"

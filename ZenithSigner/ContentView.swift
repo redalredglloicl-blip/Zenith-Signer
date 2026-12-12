@@ -146,8 +146,8 @@ struct SignView: View {
             }
             .navigationTitle("التوقيع")
             .fileImporter(isPresented: $importingIPA,
-                          allowedContentTypes: [UTType(filenameExtension: "ipa") ?? .data]) { result in
-                if case .success(let url) = result { store.importIPA(from: url) }
+                          allowedContentTypes: [.data]) { result in
+                switch result { case .success(let url): store.importIPA(from: url); case .failure: store.statusMessage = "تعذّر اختيار الملف. اختر ملف .ipa الأصلي وحاول مرة أخرى." }
             }
         }
     }

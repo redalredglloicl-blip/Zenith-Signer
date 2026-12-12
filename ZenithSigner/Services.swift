@@ -2,7 +2,7 @@ import Foundation
 import Network
 import Security
 import UserNotifications
-import Compression
+import ZIPFoundation
 
 // MARK: - Errors
 
@@ -27,7 +27,7 @@ enum ZenithError: LocalizedError {
         case .noSlots:
             return "لا توجد خانات App ID متبقية (0) وهذا الـ Bundle ID جديد. أعد استخدام Bundle ID موجود أو انتظر انتهاء خانات قديمة."
         case .invalidIPA:
-            return "تعذّرت قراءة ملف IPA أو العثور على Info.plist داخله."
+            return "هذا الملف ليس أرشيف IPA صالحاً: لم يُعثر على Payload/*.app/Info.plist داخله. اختر ملف .ipa الأصلي لا مجلداً ولا ملفاً مضغوطاً آخر."
         }
     }
 }
@@ -152,8 +152,8 @@ enum IPAInspector {
     }
 
     static func inspect(ipaURL: URL) throws -> Info {
-        let data = try Data(contentsOf: ipaURL)
-        guard let plistData = extractInfoPlist(from: data),
+        guard let plistData = extractInfoPlist(from: ipaURL) else { throw ZenithError.invalidIPA }
+        guard
               let object = try? PropertyListSerialization.propertyList(from: plistData, format: nil),
               let dict = object as? [String: Any],
               let bundleID = dict["CFBundleIdentifier"] as? String else {
@@ -166,60 +166,16 @@ enum IPAInspector {
         return Info(name: name, bundleID: bundleID, version: version)
     }
 
-    private static func extractInfoPlist(from data: Data) -> Data? {
-        let bytes = [UInt8](data)
-        func u16(_ offset: Int) -> Int { Int(bytes[offset]) | (Int(bytes[offset + 1]) << 8) }
-        func u32(_ offset: Int) -> Int { u16(offset) | (u16(offset + 2) << 16) }
-        guard bytes.count > 22 else { return nil }
-        // Find End Of Central Directory record.
-        var eocd = -1
-        var i = bytes.count - 22
-        while i >= 0 {
-            if u32(i) == 0x06054b50 { eocd = i; break }
-            i -= 1
-        }
-        guard eocd >= 0 else { return nil }
-        var cursor = u32(eocd + 16) // central directory offset
-        let entries = u16(eocd + 10)
-        for _ in 0..<entries {
-            guard cursor + 46 <= bytes.count, u32(cursor) == 0x02014b50 else { return nil }
-            let method = u16(cursor + 10)
-            let compressedSize = u32(cursor + 20)
-            let nameLength = u16(cursor + 28)
-            let extraLength = u16(cursor + 30)
-            let commentLength = u16(cursor + 32)
-            let localOffset = u32(cursor + 42)
-            let nameStart = cursor + 46
-            let name = String(bytes: bytes[nameStart..<(nameStart + nameLength)], encoding: .utf8) ?? ""
-            if name.hasPrefix("Payload/") && name.hasSuffix(".app/Info.plist") {
-                guard localOffset + 30 <= bytes.count, u32(localOffset) == 0x04034b50 else { return nil }
-                let localName = u16(localOffset + 26)
-                let localExtra = u16(localOffset + 28)
-                let start = localOffset + 30 + localName + localExtra
-                let end = min(start + compressedSize, bytes.count)
-                let payload = Data(bytes[start..<end])
-                if method == 0 { return payload }
-                if method == 8 { return inflate(payload) }
-                return nil
-            }
-            cursor = nameStart + nameLength + extraLength + commentLength
-        }
-        return nil
-    }
-
-    private static func inflate(_ data: Data) -> Data? {
-        let capacity = max(data.count * 8, 65_536)
-        var output = Data(count: capacity)
-        let decoded = output.withUnsafeMutableBytes { dst -> Int in
-            data.withUnsafeBytes { src -> Int in
-                guard let dstBase = dst.bindMemory(to: UInt8.self).baseAddress,
-                      let srcBase = src.bindMemory(to: UInt8.self).baseAddress else { return 0 }
-                return compression_decode_buffer(dstBase, capacity, srcBase, data.count, nil, COMPRESSION_ZLIB)
-            }
-        }
-        guard decoded > 0 else { return nil }
-        output.count = decoded
-        return output
+    private static func extractInfoPlist(from url: URL) -> Data? {
+        guard let archive = Archive(url: url, accessMode: .read) else { return nil }
+        let candidates = archive.filter { entry in
+            let path = entry.path.lowercased()
+            return path.hasSuffix(".app/info.plist") && !path.contains(".app/frameworks/") && !path.contains(".app/plugins/") && !path.contains("__macosx")
+        }.sorted { $0.path.count < $1.path.count }
+        guard let entry = candidates.first else { return nil }
+        var data = Data()
+        do { _ = try archive.extract(entry) { chunk in data.append(chunk) } } catch { return nil }
+        return data.isEmpty ? nil : data
     }
 }
 
@@ -314,16 +270,20 @@ final class AppStore: ObservableObject {
         do {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let info = try IPAInspector.inspect(ipaURL: url)
             try FileManager.default.createDirectory(at: ipaDirectory, withIntermediateDirectories: true)
-            let destination = ipaDirectory.appendingPathComponent(url.lastPathComponent)
+            let baseName = url.deletingPathExtension().lastPathComponent.isEmpty ? "app" : url.deletingPathExtension().lastPathComponent
+            let destination = ipaDirectory.appendingPathComponent(baseName).appendingPathExtension("ipa")
             if FileManager.default.fileExists(atPath: destination.path) {
                 try FileManager.default.removeItem(at: destination)
             }
             try FileManager.default.copyItem(at: url, to: destination)
+            let info: IPAInspector.Info
+            do { info = try IPAInspector.inspect(ipaURL: destination) } catch { try? FileManager.default.removeItem(at: destination); throw error }
             let decision = decision(for: info.bundleID)
             if let warning = AppIDSlotPolicy.warning(for: decision) {
                 statusMessage = warning
+            } else {
+                statusMessage = "تم استيراد \(info.name) بنجاح."
             }
             if let index = apps.firstIndex(where: { $0.bundleID == info.bundleID }) {
                 apps[index].name = info.name

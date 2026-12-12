@@ -43,20 +43,20 @@ footer{text-align:center;color:#8e8e9b;font-size:13.5px;margin-top:34px}
 <section class="card" data-step="0"><h2>١ · الإعداد <small>Setup</small></h2><p>تأكد من الأساسيات قبل البدء:</p>
 <label class="check"><input type="checkbox" class="req">الجهاز على iOS 17 أو أحدث، ومتصل بشبكة Wi-Fi</label>
 <label class="check"><input type="checkbox" class="req">فعّلت «وضع المطوّر» من الإعدادات ← الخصوصية والأمان</label>
-<label class="check"><input type="checkbox" class="req">عندي SideStore أو AltStore، أو سأثبّت من الحاسوب</label>
+<label class="check"><input type="checkbox" class="req">ثبّت a-Shell وLocalDevVPN، وفعّلت LocalDevVPN</label>
 <div class="row"><button class="btn next" type="button">متابعة ←</button></div></section>
 <section class="card" data-step="1"><h2>٢ · الاقتران <small>Pair</small></h2><p>اختر ملف الاقتران (pairing file) ليُحفظ اسمه هنا ويُستخدم في التجديد والتثبيت على الجهاز. احتفظ بالملف نفسه في مجلد ZenithSigner داخل «الملفات».</p>
 <input type="file" id="pairFile" accept=".mobiledevicepairing,.plist,.xml">
 <div class="ok" id="pairOk"></div>
-<p style="margin-top:16px">لا يوجد ملف بعد؟ أنشئه من SideStore (الإعدادات ← Pairing File) أو من الحاسوب، ثم عد واختره هنا.</p>
+<p style="margin-top:16px">لا يوجد ملف بعد؟ أنشئه مرة واحدة من الحاسوب، ثم عد واختره هنا ليُحفظ على الجهاز.</p>
 <div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
 <section class="card" data-step="2"><h2>٣ · الحساب <small>Account</small></h2><p>أدخل بريد Apple ID الذي ستوقّع به. يُحفظ على هذا الجهاز فقط لتذكيرك به.</p>
 <label for="email">بريد Apple ID</label><input type="email" id="email" placeholder="you@icloud.com" autocomplete="email">
 <div class="warn" style="margin-top:16px">🔒 كلمة المرور لا تُكتب هنا أبداً. تسجيل الدخول يتم محلياً داخل تطبيق Zenith Signer نفسه بعد تثبيته، ولا يغادر جهازك.</div>
 <div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
-<section class="card" data-step="3"><h2>٤ · التوقيع <small>Sign</small></h2><p>وقّع ملف Zenith Signer بحسابك عبر SideStore أو AltStore، أو نزّله وافتحه فيهما:</p>
-<div class="row"><a class="btn" href="sidestore://install?url=https%3A%2F%2Fgithub.com%2Fredalredglloicl-blip%2FZenith-Signer%2Freleases%2Flatest%2Fdownload%2FZenithSigner-unsigned.ipa">فتح في SideStore</a><a class="btn ghost" href="https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa">تنزيل IPA</a></div>
-<p style="margin-top:16px">من الحاسوب أو a-Shell:</p><code>curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh | bash</code>
+<section class="card" data-step="3"><h2>٤ · التوقيع <small>Sign</small></h2><p>فعّل LocalDevVPN، ثم شغّل أمر a-Shell التالي. التوقيع يتم بحسابك محلياً على الجهاز:</p>
+<div class="row"><a class="btn ghost" href="https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa">تنزيل IPA</a></div>
+<p style="margin-top:16px">في a-Shell:</p><code>curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh | bash</code>
 <div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
 <section class="card" data-step="4"><h2>٥ · التثبيت <small>Install</small></h2><p>بعد ظهور التطبيق على الشاشة الرئيسية:</p>
 <label class="check"><input type="checkbox">وثّقت الشهادة من الإعدادات ← عام ← إدارة VPN والجهاز</label>

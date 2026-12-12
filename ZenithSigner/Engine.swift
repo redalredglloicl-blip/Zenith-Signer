@@ -1,400 +1,247 @@
 import Foundation
-import UIKit
-import Security
 import AltSign
 import Minimuxer
 import ZIPFoundation
 
-// Zenith Signer signing engine.
-// AltSign (SideStore fork, AGPL-3.0) + minimuxer (AGPL-3.0).
-// Apple password is used only on this device and is never stored.
-
-struct ZenithSession {
-let account: ALTAccount
-let session: ALTAppleAPISession
-let team: ALTTeam
-}
-
 enum EngineError: LocalizedError {
-case message(String)
-var errorDescription: String? {
-switch self { case .message(let text): return text }
-}
-}
-
-typealias EngineLog = (String) -> Void
-typealias VerificationHandler = (@escaping (String?) -> Void) -> Void
-enum CertKeychain {
-static func save(_ data: Data, account: String) {
-let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-kSecAttrAccount as String: account, kSecValueData as String: data,
-kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-SecItemDelete(query as CFDictionary)
-SecItemAdd(query as CFDictionary, nil)
-}
-static func load(account: String) -> Data? {
-let query: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
-kSecAttrAccount as String: account, kSecReturnData as String: true,
-kSecMatchLimit as String: kSecMatchLimitOne]
-var item: CFTypeRef?
-let status = SecItemCopyMatching(query as CFDictionary, &item)
-return status == errSecSuccess ? item as? Data : nil
-}
+    case message(String)
+    var errorDescription: String? {
+        switch self { case .message(let text): return text }
+    }
 }
 
-final class AltSignMinimuxerEngine {
-static let shared = AltSignMinimuxerEngine()
-private var minimuxerStarted = false
-private init() {}
+final class AltSignMinimuxerEngine: SigningEngine {
+    static let shared = AltSignMinimuxerEngine()
+    private init() {}
 
-func fetchAnisetteData(log: EngineLog) async throws -> ALTAnisetteData {
-let servers = ["https://ani.sidestore.io/", "https://ani3.sidestore.io/",
-"https://new.ani.sidestore.io/", "https://mac-ani.sidestore.io/"]
-var lastError: Error = EngineError.message("Anisette servers unreachable")
-for server in servers {
-guard let url = URL(string: server) else { continue }
-do {
-var request = URLRequest(url: url)
-request.timeoutInterval = 20
-let (data, response) = try await URLSession.shared.data(for: request)
-if let http = response as? HTTPURLResponse, http.statusCode != 200 { continue }
-guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
-func value(_ keys: [String]) -> String {
-for key in keys { if let text = json[key] as? String, !text.isEmpty { return text } }
-return ""
-}
-let machineID = value(["X-Apple-I-MD-M", "machineID"])
-let otp = value(["X-Apple-I-MD", "oneTimePassword"])
-if machineID.isEmpty || otp.isEmpty { continue }
-let dateText = value(["X-Apple-I-Client-Time", "date"])
-let formatter = ISO8601DateFormatter()
-let date = formatter.date(from: dateText) ?? Date()
-log("Anisette data received")
-return ALTAnisetteData(machineID: machineID, oneTimePassword: otp,
-localUserID: value(["X-Apple-I-MD-LU", "localUserID"]),
-routingInfo: UInt64(value(["X-Apple-I-MD-RINFO", "routingInfo"])) ?? 0,
-deviceUniqueIdentifier: value(["X-Mme-Device-Id", "deviceUniqueIdentifier"]),
-deviceSerialNumber: value(["X-Apple-I-SRL-NO", "deviceSerialNumber"]),
-deviceDescription: value(["X-MMe-Client-Info", "deviceDescription"]),
-date: date, locale: Locale.current, timeZone: TimeZone.current)
-} catch { lastError = error }
-}
-throw lastError
-}
-func authenticate(appleID: String, password: String,
-verification: @escaping VerificationHandler,
-log: EngineLog) async throws -> ZenithSession {
-let anisette = try await fetchAnisetteData(log: log)
-log("Authenticating with Apple")
-let result: (ALTAccount, ALTAppleAPISession) = try await withCheckedThrowingContinuation { continuation in
-ALTAppleAPI.shared.authenticate(appleID: appleID, password: password,
-anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { handler in
-verification(handler)
-}) { account, session, error in
-if let account = account, let session = session {
-continuation.resume(returning: (account, session))
-} else {
-continuation.resume(throwing: error ?? EngineError.message("Apple authentication failed"))
-}
-}
-}
-let teams: [ALTTeam] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchTeams(for: result.0, session: result.1) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
-guard let team = teams.first(where: { $0.type == .free }) ?? teams.first else {
-throw EngineError.message("No developer team found for this Apple ID")
-}
-log("Team: " + team.name + " (" + team.identifier + ")")
-return ZenithSession(account: result.0, session: result.1, team: team)
-}
+    private var documents: URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    }
 
-func ensureDevice(udid: String, name: String, auth: ZenithSession,
-log: EngineLog) async throws -> ALTDevice {
-let devices: [ALTDevice] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchDevices(for: auth.team, types: .iphone, session: auth.session) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
-}
+    func minimuxerReady() async -> Bool {
+        do {
+            try await ensureMinimuxer()
+            return true
+        } catch {
+            return false
+        }
+    }
 
-func ensureCertificate(auth: ZenithSession,
-log: EngineLog) async throws -> ALTCertificate {
-let existing: [String: ALTCertificate] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchCertificates(for: auth.team, session: auth.session, types: .iosDevelopment) { (v: [String: ALTCertificate]?, e: Error?) in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? [:]) } } }
-if let serialData = CertKeychain.load(account: "zenith.cert.serial"),
-let serial = String(data: serialData, encoding: .utf8),
-let privateKey = CertKeychain.load(account: "zenith.cert.privateKey"),
-let match = existing.first(where: { $0.serialNumber == serial }) {
-log("Reusing existing certificate " + serial)
-return match
-}
-log("Creating a new development certificate")
-let certificate: ALTCertificate = try await withCheckedThrowingContinuation { continuation in
-ALTAppleAPI.shared.addCertificate(machineName: "Zenith Signer",
-team: auth.team, session: auth.session) { certificate, error in
-if let certificate = certificate {
-continuation.resume(returning: certificate)
-} else {
-continuation.resume(throwing: error ?? EngineError.message("Certificate creation failed"))
-}
-}
-}
-let privateKey = certificate.privateKey; if true {
-CertKeychain.save(privateKey, account: "zenith.cert.privateKey")
-}
-CertKeychain.save(Data(certificate.serialNumber.utf8),
-account: "zenith.cert.serial")
-log("Certificate ready: " + certificate.serialNumber)
-return certificate
-}
-func fetchAppIDs(auth: ZenithSession) async throws -> [ALTAppID] {
-return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchAppIDs(for: auth.team, session: auth.session) { (v: [ALTAppID]?, e: Error?) in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
-}
+    func refresh(app: InstalledApp, appleID: String, password: String) async throws -> Date {
+        let ipa = documents.appendingPathComponent("IPAs").appendingPathComponent(app.ipaFileName)
+        guard FileManager.default.fileExists(atPath: ipa.path) else {
+            throw EngineError.message("ملف IPA الأصلي غير موجود على الجهاز، أعد استيراده أولاً.")
+        }
+        return try await signAndInstall(app: app, ipaURL: ipa, appleID: appleID, password: password)
+    }
 
-func resolveAppID(targetBundleID: String, appName: String,
-reuseBundleID: String, allowCreate: Bool, auth: ZenithSession,
-log: EngineLog) async throws -> ALTAppID {
-let appIDs = try await fetchAppIDs(auth: auth)
-log("App IDs on team: " + String(appIDs.count))
-if let exact = appIDs.first(where: { $0.bundleIdentifier == targetBundleID }) {
-log("Reusing exact App ID slot: " + exact.bundleIdentifier)
-return exact
-}
-let reuse = reuseBundleID.trimmingCharacters(in: .whitespacesAndNewlines)
-if !reuse.isEmpty,
-let slot = appIDs.first(where: { $0.bundleIdentifier == reuse }) {
-log("Reusing selected bundle slot: " + slot.bundleIdentifier)
-return slot
-}
-if allowCreate {
-let safeName = appName.filter { $0.isLetter || $0.isNumber || $0 == " " }
-log("Creating App ID: " + targetBundleID)
-return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.addAppID(name: safeName.isEmpty ? "Zenith App" : safeName, bundleIdentifier: targetBundleID, team: auth.team, session: auth.session) { v,e in if let e { c.resume(throwing:e) } else if let v { c.resume(returning:v) } else { c.resume(throwing:EngineError.message("addAppID")) } } }
-}
-let available = appIDs.map { $0.bundleIdentifier }.joined(separator: ", ")
-throw EngineError.message("No matching App ID slot and creation is disabled " +
-"to preserve quota. Existing slots: " + available)
-}
+    func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date {
+        try await ensureMinimuxer()
+        let udid = try await Minimuxer.shared.core.fetchUDID()
+        let session = try await authenticate(appleID: appleID, password: password)
+        let team = try await fetchTeam(session: session)
+        try await ensureDevice(udid: udid, team: team, session: session)
+        let certificate = try await ensureCertificate(team: team, session: session)
 
-func fetchProfile(appID: ALTAppID, auth: ZenithSession,
-log: EngineLog) async throws -> ALTProvisioningProfile {
-let profile = try await ALTAppleAPI.shared.fetchProvisioningProfile(
-for: appID, deviceType: .iphone, team: auth.team, session: auth.session)
-log("Provisioning profile expires: " + String(describing: profile.expirationDate))
-return profile
-}
+        let work = FileManager.default.temporaryDirectory.appendingPathComponent("ZenithSign-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: work) }
 
-func startMinimuxer(pairingFile: URL, log: EngineLog) throws {
-let contents = try String(contentsOf: pairingFile, encoding: .utf8)
-let mount = FileManager.default.urls(for: .documentDirectory,
-in: .userDomainMask)[0].appendingPathComponent("minimuxer-mount")
-try FileManager.default.createDirectory(at: mount,
-withIntermediateDirectories: true)
-Task { await Minimuxer.shared.network.start() }
-try Minimuxer.shared.core.start(pairingFile: contents,
-mountPath: mount.path, preferred: true)
-minimuxerStarted = true
-log("minimuxer started (loopback)")
-}
+        let appURL = try unzipIPA(ipaURL, to: work)
+        guard let application = ALTApplication(fileURL: appURL) else {
+            throw EngineError.message("تعذر قراءة التطبيق داخل ملف IPA.")
+        }
+        let bundleID = application.bundleIdentifier
+        let appID = try await ensureAppID(name: application.name, bundleID: bundleID, team: team, session: session)
+        var profiles = [try await fetchProfile(appID: appID, team: team, session: session)]
+        for ext in application.appExtensions {
+            let extID = try await ensureAppID(name: ext.name, bundleID: ext.bundleIdentifier, team: team, session: session)
+            profiles.append(try await fetchProfile(appID: extID, team: team, session: session))
+        }
 
-func minimuxerReady() async -> Bool {
-if !minimuxerStarted { return false }
-switch await Minimuxer.shared.core.isReady(withNetworkCheck: true) {
-case .success(let ready): return ready
-case .failure: return false
-}
-}
+        let signer = ALTSigner(team: team, certificate: certificate)
+        try await sign(signer: signer, appURL: appURL, profiles: profiles)
 
-func waitForMinimuxer(log: EngineLog) async throws {
-for _ in 0..<30 {
-if await minimuxerReady() { log("minimuxer ready"); return }
-try await Task.sleep(nanoseconds: 1_000_000_000)
-}
-throw EngineError.message("minimuxer not ready. Enable LocalDevVPN, " +
-"check the pairing file, then retry.")
-}
+        let signedIPA = work.appendingPathComponent("signed.ipa")
+        try zipApp(appURL, to: signedIPA)
+        let bytes = try Data(contentsOf: signedIPA)
+        try await Minimuxer.shared.core.sendIpaAfc(bundleId: bundleID, ipaBytes: bytes)
+        try await Minimuxer.shared.core.installIpa(bundleId: bundleID)
+        return profiles.map(\.expirationDate).min() ?? Date().addingTimeInterval(7 * 24 * 3600)
+    }
 
-func deviceUDID(log: EngineLog) async throws -> String {
-let udid = try await Minimuxer.shared.core.fetchUDID()
-log("Device UDID: " + udid)
-return udid
-}
-func unzipIPA(_ ipa: URL, log: EngineLog) throws -> URL {
-let work = FileManager.default.temporaryDirectory
-.appendingPathComponent("zenith-" + UUID().uuidString)
-try FileManager.default.createDirectory(at: work,
-withIntermediateDirectories: true)
-try FileManager.default.unzipItem(at: ipa, to: work)
-let payload = work.appendingPathComponent("Payload")
-let apps = try FileManager.default.contentsOfDirectory(at: payload,
-includingPropertiesForKeys: nil).filter { $0.pathExtension == "app" }
-guard let app = apps.first else {
-throw EngineError.message("IPA has no Payload/*.app")
-}
-log("Unzipped: " + app.lastPathComponent)
-return app
-}
+    // MARK: - Minimuxer
 
-func rewriteBundleID(app: URL, original: String, target: String,
-log: EngineLog) throws {
-if original == target { return }
-let plistURL = app.appendingPathComponent("Info.plist")
-let data = try Data(contentsOf: plistURL)
-var plist = try PropertyListSerialization.propertyList(from: data,
-format: nil) as? [String: Any] ?? [:]
-plist["CFBundleIdentifier"] = target
-let output = try PropertyListSerialization.data(fromPropertyList: plist,
-format: .binary, options: 0)
-try output.write(to: plistURL)
-log("Bundle ID: " + original + " -> " + target)
-let plugins = app.appendingPathComponent("PlugIns")
-if let extensions = try? FileManager.default.contentsOfDirectory(
-at: plugins, includingPropertiesForKeys: nil) {
-for ext in extensions where ext.pathExtension == "appex" {
-let extPlistURL = ext.appendingPathComponent("Info.plist")
-if let extData = try? Data(contentsOf: extPlistURL),
-var extPlist = try? PropertyListSerialization.propertyList(
-from: extData, format: nil) as? [String: Any],
-let extID = extPlist["CFBundleIdentifier"] as? String,
-extID.hasPrefix(original) {
-extPlist["CFBundleIdentifier"] = target + String(extID.dropFirst(original.count))
-if let out = try? PropertyListSerialization.data(
-fromPropertyList: extPlist, format: .binary, options: 0) {
-try? out.write(to: extPlistURL)
-}
-}
-}
-}
-}
+    private func ensureMinimuxer() async throws {
+        if case .success(true) = await Minimuxer.shared.core.isReady() { return }
+        let candidates = ["pairing.plist", "pairing.mobiledevicepairing"]
+        guard let pairing = candidates.map({ documents.appendingPathComponent($0) }).first(where: { FileManager.default.fileExists(atPath: $0.path) }) else {
+            throw EngineError.message("ملف الاقتران غير موجود. استورده من الإعدادات وفعّل LocalDevVPN.")
+        }
+        let mount = documents.appendingPathComponent("DeveloperDiskImage")
+        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
+        try await Minimuxer.shared.core.start(pairingFile: pairing.path, mountPath: mount.path)
+        if case .success(true) = await Minimuxer.shared.core.isReady() { return }
+        throw EngineError.message("تعذر الاتصال بالجهاز عبر LocalDevVPN. تأكد من تفعيله ثم حاول مجدداً.")
+    }
 
-func zipApp(_ app: URL, log: EngineLog) throws -> URL {
-let payloadParent = app.deletingLastPathComponent()
-.deletingLastPathComponent()
-let destination = FileManager.default.temporaryDirectory
-.appendingPathComponent("ZenithSigned-" + UUID().uuidString + ".ipa")
-try FileManager.default.zipItem(at: payloadParent
-.appendingPathComponent("Payload"), to: destination,
-shouldKeepParent: true)
-log("Signed IPA packaged")
-return destination
-}
+    // MARK: - Apple account (local only; password never leaves the device except to Apple)
 
-func signAndInstall(ipa: URL, auth: ZenithSession,
-certificate: ALTCertificate, reuseBundleID: String,
-allowCreateAppID: Bool, log: EngineLog) async throws -> Date {
-let app = try unzipIPA(ipa, log: log)
-let application = ALTApplication(fileURL: app)
-guard let originalID = application?.bundleIdentifier else {
-throw EngineError.message("Cannot read app bundle identifier")
-}
-let appName = application?.name ?? app.deletingPathExtension().lastPathComponent
-let appID = try await resolveAppID(targetBundleID: originalID,
-appName: appName, reuseBundleID: reuseBundleID,
-allowCreate: allowCreateAppID, auth: auth, log: log)
-try rewriteBundleID(app: app, original: originalID,
-target: appID.bundleIdentifier, log: log)
-var profiles: [String: ALTProvisioningProfile] = [:]
-let mainProfile = try await fetchProfile(appID: appID, auth: auth, log: log)
-profiles[appID.bundleIdentifier] = mainProfile
-let plugins = app.appendingPathComponent("PlugIns")
-if let extensions = try? FileManager.default.contentsOfDirectory(
-at: plugins, includingPropertiesForKeys: nil) {
-for ext in extensions where ext.pathExtension == "appex" {
-if let extApp = ALTApplication(fileURL: ext),
-true { let extID = extApp.bundleIdentifier;
-let extAppID = try await resolveAppID(targetBundleID: extID,
-appName: appName + " Extension", reuseBundleID: "",
-allowCreate: allowCreateAppID, auth: auth, log: log)
-profiles[extID] = try await fetchProfile(appID: extAppID,
-auth: auth, log: log)
-}
-}
-}
-log("Signing Mach-O binaries with AltSign")
-let signer = ALTSigner(team: auth.team, certificate: certificate)
-_ = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in _ = signer.signApp(at: app, provisioningProfiles: Array(profiles.values)) { ok,e in if let e { c.resume(throwing:e) } else { c.resume(returning:ok) } } }
-let signedIPA = try zipApp(app, log: log)
-try await waitForMinimuxer(log: log)
-log("Installing via minimuxer loopback")
-let bytes = try Data(contentsOf: signedIPA)
-try await Minimuxer.shared.core.sendIpaAfc(
-bundleId: appID.bundleIdentifier, ipaBytes: bytes)
-try await Minimuxer.shared.core.installIpa(
-bundleId: appID.bundleIdentifier)
-log("Install requested for " + appID.bundleIdentifier)
-return mainProfile.expirationDate
-}
-func selfRefresh(auth: ZenithSession, certificate: ALTCertificate,
-log: EngineLog) async throws -> Date {
-guard let ownID = Bundle.main.bundleIdentifier else {
-throw EngineError.message("Own bundle identifier missing")
-}
-log("Self-refresh reusing own bundle slot: " + ownID)
-let work = FileManager.default.temporaryDirectory
-.appendingPathComponent("zenith-self-" + UUID().uuidString)
-let payload = work.appendingPathComponent("Payload")
-try FileManager.default.createDirectory(at: payload,
-withIntermediateDirectories: true)
-let appCopy = payload.appendingPathComponent(
-Bundle.main.bundleURL.lastPathComponent)
-try FileManager.default.copyItem(at: Bundle.main.bundleURL, to: appCopy)
-let signature = appCopy.appendingPathComponent("_CodeSignature")
-try? FileManager.default.removeItem(at: signature)
-let profileFile = appCopy.appendingPathComponent("embedded.mobileprovision")
-try? FileManager.default.removeItem(at: profileFile)
-let appID = try await resolveAppID(targetBundleID: ownID,
-appName: "Zenith Signer", reuseBundleID: ownID,
-allowCreate: false, auth: auth, log: log)
-let profile = try await fetchProfile(appID: appID, auth: auth, log: log)
-let signer = ALTSigner(team: auth.team, certificate: certificate)
-try await signer.signApp(at: appCopy,
-provisioningProfiles: [profile])
-let ipa = FileManager.default.temporaryDirectory
-.appendingPathComponent("ZenithSelf-" + UUID().uuidString + ".ipa")
-try FileManager.default.zipItem(at: payload, to: ipa,
-shouldKeepParent: true)
-try await waitForMinimuxer(log: log)
-let bytes = try Data(contentsOf: ipa)
-try await Minimuxer.shared.core.sendIpaAfc(bundleId: ownID, ipaBytes: bytes)
-try await Minimuxer.shared.core.installIpa(bundleId: ownID)
-log("Self-refresh install requested")
-return profile.expirationDate
-}
+    private func authenticate(appleID: String, password: String) async throws -> ALTAppleAPISession {
+        let anisette = try await fetchAnisette()
+        return try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.authenticate(appleID: appleID, password: password, anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { completion in
+                // The UI collects the password only; a 2FA code can be appended
+                // to the password by the user if Apple requests one.
+                completion(nil)
+            }, completionHandler: { _, session, error in
+                if let session { continuation.resume(returning: session) }
+                else { continuation.resume(throwing: error ?? EngineError.message("فشل تسجيل الدخول إلى Apple ID.")) }
+            })
+        }
+    }
 
-func installProfileOnly(auth: ZenithSession, bundleID: String,
-log: EngineLog) async throws -> Date {
-let appID = try await resolveAppID(targetBundleID: bundleID,
-appName: "Zenith", reuseBundleID: bundleID,
-allowCreate: false, auth: auth, log: log)
-let profile = try await fetchProfile(appID: appID, auth: auth, log: log)
-try await waitForMinimuxer(log: log)
-try await Minimuxer.shared.core.installProvisioningProfile(
-profile: profile.data)
-log("Provisioning profile installed")
-return profile.expirationDate
-}
+    private func fetchAnisette() async throws -> ALTAnisetteData {
+        // Anisette data only; the Apple ID password is never sent to this server.
+        let url = URL(string: "https://ani.sidestore.io/")!
+        let (data, _) = try await URLSession.shared.data(from: url)
+        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: String],
+              let machineID = json["X-Apple-I-MD-M"],
+              let oneTimePassword = json["X-Apple-I-MD"],
+              let routingInfo = json["X-Apple-I-MD-RINFO"],
+              let deviceUniqueIdentifier = json["X-Mme-Device-Id"],
+              let deviceSerialNumber = json["X-Apple-I-SRL-NO"] else {
+            throw EngineError.message("تعذر الحصول على بيانات Anisette اللازمة لتسجيل الدخول.")
+        }
+        let formatter = ISO8601DateFormatter()
+        let date = json["X-Apple-I-Client-Time"].flatMap { formatter.date(from: $0) } ?? Date()
+        return ALTAnisetteData(machineID: machineID, oneTimePassword: oneTimePassword, localUserID: "", routingInfo: UInt64(routingInfo) ?? 0, deviceUniqueIdentifier: deviceUniqueIdentifier, deviceSerialNumber: deviceSerialNumber, deviceDescription: json["X-Mme-Client-Info"] ?? "<MacBookPro18,3> <macOS;15.2;24C101> <com.apple.AOSKit/282 (com.apple.dt.Xcode/16.2)>", date: date, locale: Locale(identifier: json["X-Apple-Locale"] ?? "en_US"), timeZone: TimeZone(identifier: json["X-Apple-I-TimeZone"] ?? "UTC") ?? .current)
+    }
 
-func wirelessPair(pinHandler: @escaping (String) -> Void,
-log: EngineLog) async throws -> URL {
-let documents = FileManager.default.urls(for: .documentDirectory,
-in: .userDomainMask)[0]
-let pairingURL = documents.appendingPathComponent("pairing.plist")
-Task { await Minimuxer.shared.network.start() }
-return try await withCheckedThrowingContinuation { continuation in
-var finished = false
-Minimuxer.shared.wirelessPair.onPinReceived = { pin in
-pinHandler(pin)
-log("Wireless pairing PIN shown on device")
-}
-Minimuxer.shared.wirelessPair.start(outPath: pairingURL.path,
-resolveFileName: { _, _ in pairingURL.lastPathComponent }) { result in
-if finished { return }
-finished = true
-switch result {
-case .success:
-continuation.resume(returning: pairingURL)
-case .failure(let error):
-continuation.resume(throwing: error)
-}
-}
-}
-}
-}
+    // MARK: - AltSign operations (exact develop-branch signatures)
 
-extension AltSignMinimuxerEngine: SigningEngine {
-    func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date { try await signAndInstall(app: app, ipaURL: ipaURL, appleID: appleID, password: password, verificationCode: "") }
-    func refresh(app: InstalledApp, appleID: String, password: String) async throws -> Date { let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("IPAs").appendingPathComponent(app.ipaFileName); return try await signAndInstall(app: app, ipaURL: url, appleID: appleID, password: password, verificationCode: "") }
+    private func fetchTeam(session: ALTAppleAPISession) async throws -> ALTTeam {
+        let teams: [ALTTeam] = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchTeams(for: session) { teams, error in
+                if let teams { continuation.resume(returning: teams) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب فريق Apple ID.")) }
+            }
+        }
+        guard let team = teams.first(where: { $0.type == .individual }) ?? teams.first else {
+            throw EngineError.message("لا يوجد فريق تطوير مرتبط بهذا الحساب.")
+        }
+        return team
+    }
+
+    private func ensureDevice(udid: String, team: ALTTeam, session: ALTAppleAPISession) async throws {
+        let devices: [ALTDevice] = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchDevices(for: team, session: session) { devices, error in
+                if let devices { continuation.resume(returning: devices) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب الأجهزة المسجلة.")) }
+            }
+        }
+        if devices.contains(where: { $0.identifier == udid }) { return }
+        let _: ALTDevice = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.registerDevice(name: "iPhone", identifier: udid, type: .iphone, team: team, session: session) { device, error in
+                if let device { continuation.resume(returning: device) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر تسجيل هذا الجهاز.")) }
+            }
+        }
+    }
+
+    private func ensureCertificate(team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTCertificate {
+        let defaults = UserDefaults.standard
+        let existing: [ALTX509Certificate] = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchCertificates(for: team, session: session) { certificates, error in
+                if let certificates { continuation.resume(returning: certificates) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب الشهادات.")) }
+            }
+        }
+        if let serial = defaults.string(forKey: "zenith.certificate.serial"),
+           let keyData = defaults.data(forKey: "zenith.certificate.privateKey"),
+           let match = existing.first(where: { $0.serialNumber == serial }) {
+            return ALTCertificate(x509: match, privateKey: keyData)
+        }
+        let certificate: ALTCertificate = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.addCertificate(machineName: "Zenith Signer", to: team, session: session) { certificate, error in
+                if let certificate { continuation.resume(returning: certificate) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر إنشاء شهادة توقيع.")) }
+            }
+        }
+        defaults.set(certificate.serialNumber, forKey: "zenith.certificate.serial")
+        defaults.set(certificate.privateKey, forKey: "zenith.certificate.privateKey")
+        return certificate
+    }
+
+    private func ensureAppID(name: String, bundleID: String, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTAppID {
+        let existing: [ALTAppID] = try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchAppIDs(for: team, session: session) { appIDs, error in
+                if let appIDs { continuation.resume(returning: appIDs) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب معرفات التطبيقات.")) }
+            }
+        }
+        if let match = existing.first(where: { $0.bundleIdentifier == bundleID }) { return match }
+        let safeName = name.filter { $0.isLetter || $0.isNumber || $0 == " " }
+        return try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.addAppID(withName: safeName.isEmpty ? "Zenith App" : safeName, bundleIdentifier: bundleID, team: team, session: session) { appID, error in
+                if let appID { continuation.resume(returning: appID) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر إنشاء معرف التطبيق.")) }
+            }
+        }
+    }
+
+    private func fetchProfile(appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTProvisioningProfile {
+        try await withCheckedThrowingContinuation { continuation in
+            ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, team: team, session: session) { profile, error in
+                if let profile { continuation.resume(returning: profile) }
+                else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب ملف التوفير.")) }
+            }
+        }
+    }
+
+    private func sign(signer: ALTSigner, appURL: URL, profiles: [ALTProvisioningProfile]) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            _ = signer.signApp(at: appURL, provisioningProfiles: profiles, completionHandler: { success, error in
+                if success { continuation.resume() }
+                else { continuation.resume(throwing: error ?? EngineError.message("فشل توقيع التطبيق.")) }
+            })
+        }
+    }
+
+    // MARK: - IPA archive handling
+
+    private func unzipIPA(_ ipaURL: URL, to work: URL) throws -> URL {
+        guard let archive = Archive(url: ipaURL, accessMode: .read) else {
+            throw EngineError.message("ملف IPA غير صالح.")
+        }
+        for entry in archive {
+            let destination = work.appendingPathComponent(entry.path)
+            if entry.type == .directory {
+                try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            } else {
+                try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+                _ = try archive.extract(entry, to: destination)
+            }
+        }
+        let payload = work.appendingPathComponent("Payload")
+        let contents = try FileManager.default.contentsOfDirectory(at: payload, includingPropertiesForKeys: nil)
+        guard let app = contents.first(where: { $0.pathExtension == "app" }) else {
+            throw EngineError.message("لا يوجد تطبيق داخل مجلد Payload في ملف IPA.")
+        }
+        return app
+    }
+
+    private func zipApp(_ appURL: URL, to ipaURL: URL) throws {
+        guard let archive = Archive(url: ipaURL, accessMode: .create) else {
+            throw EngineError.message("تعذر إنشاء ملف IPA الموقّع.")
+        }
+        let base = appURL.deletingLastPathComponent()
+        let enumerator = FileManager.default.enumerator(at: appURL, includingPropertiesForKeys: [.isDirectoryKey])
+        while let file = enumerator?.nextObject() as? URL {
+            let isDirectory = (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) ?? false
+            if isDirectory { continue }
+            let relative = "Payload/" + String(file.path.dropFirst(base.path.count + 1))
+            try archive.addEntry(with: relative, fileURL: file)
+        }
+    }
 }

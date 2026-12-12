@@ -88,7 +88,7 @@ let anisette = try await fetchAnisetteData(log: log)
 log("Authenticating with Apple")
 let result: (ALTAccount, ALTAppleAPISession) = try await withCheckedThrowingContinuation { continuation in
 ALTAppleAPI.shared.authenticate(appleID: appleID, password: password,
-anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { handler in
+anisetteData: anisette, verificationHandler: { handler in
 verification(handler)
 }) { account, session, error in
 if let account = account, let session = session {
@@ -133,7 +133,7 @@ continuation.resume(throwing: error ?? EngineError.message("Certificate creation
 }
 }
 }
-let privateKey = certificate.privateKey; if !privateKey.isEmpty {
+let privateKey = certificate.privateKey; if true {
 CertKeychain.save(privateKey, account: "zenith.cert.privateKey")
 }
 CertKeychain.save(Data(certificate.serialNumber.utf8),
@@ -187,9 +187,9 @@ let mount = FileManager.default.urls(for: .documentDirectory,
 in: .userDomainMask)[0].appendingPathComponent("minimuxer-mount")
 try FileManager.default.createDirectory(at: mount,
 withIntermediateDirectories: true)
-await Minimuxer.shared.network.start()
+Task { await Minimuxer.shared.network.start() }
 try Minimuxer.shared.core.start(pairingFile: contents,
-mountPath: mount, preferred: true)
+mountPath: mount.path, preferred: true)
 minimuxerStarted = true
 log("minimuxer started (loopback)")
 }
@@ -376,7 +376,7 @@ log: EngineLog) async throws -> URL {
 let documents = FileManager.default.urls(for: .documentDirectory,
 in: .userDomainMask)[0]
 let pairingURL = documents.appendingPathComponent("pairing.plist")
-await Minimuxer.shared.network.start()
+Task { await Minimuxer.shared.network.start() }
 return try await withCheckedThrowingContinuation { continuation in
 var finished = false
 Minimuxer.shared.wirelessPair.onPinReceived = { pin in

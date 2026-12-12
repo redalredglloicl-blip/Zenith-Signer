@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zenith Signer — المثبّت</title>
+<meta name="theme-color" content="#050508">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,system-ui,Tahoma,sans-serif;background:#050508;color:#f5f5f7;line-height:1.75}
+.bg{position:fixed;inset:0;z-index:-1;background:radial-gradient(820px 500px at 85% -10%,rgba(124,92,255,.45),transparent 60%),radial-gradient(760px 460px at 5% 5%,rgba(10,132,255,.36),transparent 58%),#050508}
+.wrap{max-width:760px;margin:auto;padding:30px 18px 56px}
+.hero{text-align:center;padding:18px 0 8px}.icon{width:104px;height:104px;border-radius:26px;box-shadow:0 28px 64px rgba(10,132,255,.5)}
+h1{font-size:42px;margin:14px 0 4px;background:linear-gradient(180deg,#fff,#aebfff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:#c7c7d1;margin:0}.chip{display:inline-block;margin-top:14px;padding:6px 14px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);font-size:13px}.chip b{direction:ltr;unicode-bidi:embed}
+.steps{display:flex;gap:6px;margin:34px 0 10px}
+.step{flex:1;text-align:center;color:#8e8e9b;font-size:12.5px;font-weight:700}.step i{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 6px;border-radius:50%;font-style:normal;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16)}
+.step.on{color:#fff}.step.on i{background:linear-gradient(135deg,#7c5cff,#0a84ff);box-shadow:0 10px 26px rgba(10,132,255,.5);border:0}
+.step.done{color:#a9e7c3}.step.done i{background:rgba(48,209,88,.22);border-color:rgba(48,209,88,.5)}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin-bottom:22px}.bar div{height:100%;width:20%;border-radius:99px;background:linear-gradient(90deg,#7c5cff,#0a84ff,#00d4ff);transition:width .45s}
+.card{display:none;background:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.13);border-radius:26px;padding:28px;backdrop-filter:blur(16px);box-shadow:0 26px 58px rgba(0,0,0,.42)}
+.card.on{display:block;animation:in .35s}@keyframes in{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
+.card h2{margin:0 0 6px;font-size:27px}.card p{color:#c9c9d4;margin:0 0 16px}
+label{display:block;font-weight:700;margin:16px 0 7px}
+input[type=email]{width:100%;padding:15px 16px;border-radius:15px;border:1px solid rgba(255,255,255,.18);background:rgba(0,0,0,.38);color:#fff;font:inherit;direction:ltr;text-align:left}
+input[type=file]{width:100%;padding:16px;border-radius:15px;border:1.5px dashed rgba(255,255,255,.28);background:rgba(255,255,255,.05);color:#e6e6ee;font:inherit}
+.ok{display:none;margin-top:14px;padding:13px 16px;border-radius:15px;background:rgba(48,209,88,.14);border:1px solid rgba(48,209,88,.42);color:#b9f4cd;font-weight:700}
+.warn{padding:13px 16px;border-radius:15px;background:rgba(255,204,0,.1);border:1px solid rgba(255,204,0,.34);color:#ffe9a8;font-size:14.5px}
+.row{display:flex;gap:12px;margin-top:24px;flex-wrap:wrap}
+.btn{flex:1;min-width:150px;text-align:center;text-decoration:none;cursor:pointer;border:0;font:inherit;font-weight:800;font-size:16px;padding:15px 22px;border-radius:16px;color:#fff;background:linear-gradient(135deg,#7c5cff,#0a84ff 60%,#00b7ff);box-shadow:0 16px 38px rgba(10,132,255,.42)}
+.btn.ghost{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);box-shadow:none;flex:0 1 auto}
+.check{display:flex;gap:11px;align-items:flex-start;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08);color:#e2e2ea}.check:last-child{border:0}.check input{width:21px;height:21px;margin-top:4px;accent-color:#0a84ff}
+code{direction:ltr;display:block;text-align:left;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.1);border-radius:14px;padding:15px;font-family:ui-monospace,Menlo,monospace;font-size:13px;color:#a9e7ff;overflow-x:auto;white-space:nowrap}
+footer{text-align:center;color:#8e8e9b;font-size:13.5px;margin-top:34px}
+</style>
+</head>
+<body><div class="bg"></div><div class="wrap">
+<header class="hero">
+<svg class="icon" viewBox="0 0 100 100" role="img" aria-label="Zenith Signer"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c5cff"/><stop offset=".55" stop-color="#0a84ff"/><stop offset="1" stop-color="#00d4ff"/></linearGradient></defs><rect width="100" height="100" rx="24" fill="url(#g)"/><path d="M28 30h44L42 70h32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><circle cx="74" cy="70" r="5" fill="#fff"/></svg>
+<h1>مثبّت Zenith</h1><p class="sub">خمس خطوات قصيرة — كل شيء يبقى على جهازك.</p>
+<span class="chip">معرّف الحزمة <b>com.redmod</b></span>
+</header>
+<div class="steps" id="steps"></div><div class="bar"><div id="fill"></div></div>
+<section class="card" data-step="0"><h2>١ · الإعداد <small>Setup</small></h2><p>تأكد من الأساسيات قبل البدء:</p>
+<label class="check"><input type="checkbox" class="req">الجهاز على iOS 17 أو أحدث، ومتصل بشبكة Wi-Fi</label>
+<label class="check"><input type="checkbox" class="req">فعّلت «وضع المطوّر» من الإعدادات ← الخصوصية والأمان</label>
+<label class="check"><input type="checkbox" class="req">عندي SideStore أو AltStore، أو سأثبّت من الحاسوب</label>
+<div class="row"><button class="btn next" type="button">متابعة ←</button></div></section>
+<section class="card" data-step="1"><h2>٢ · الاقتران <small>Pair</small></h2><p>اختر ملف الاقتران (pairing file) ليُحفظ اسمه هنا ويُستخدم في التجديد والتثبيت على الجهاز. احتفظ بالملف نفسه في مجلد ZenithSigner داخل «الملفات».</p>
+<input type="file" id="pairFile" accept=".mobiledevicepairing,.plist,.xml">
+<div class="ok" id="pairOk"></div>
+<p style="margin-top:16px">لا يوجد ملف بعد؟ أنشئه من SideStore (الإعدادات ← Pairing File) أو من الحاسوب، ثم عد واختره هنا.</p>
+<div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
+<section class="card" data-step="2"><h2>٣ · الحساب <small>Account</small></h2><p>أدخل بريد Apple ID الذي ستوقّع به. يُحفظ على هذا الجهاز فقط لتذكيرك به.</p>
+<label for="email">بريد Apple ID</label><input type="email" id="email" placeholder="you@icloud.com" autocomplete="email">
+<div class="warn" style="margin-top:16px">🔒 كلمة المرور لا تُكتب هنا أبداً. تسجيل الدخول يتم محلياً داخل تطبيق Zenith Signer نفسه بعد تثبيته، ولا يغادر جهازك.</div>
+<div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
+<section class="card" data-step="3"><h2>٤ · التوقيع <small>Sign</small></h2><p>وقّع ملف Zenith Signer بحسابك عبر SideStore أو AltStore، أو نزّله وافتحه فيهما:</p>
+<div class="row"><a class="btn" href="sidestore://install?url=https%3A%2F%2Fgithub.com%2Fredalredglloicl-blip%2FZenith-Signer%2Freleases%2Flatest%2Fdownload%2FZenithSigner-unsigned.ipa">فتح في SideStore</a><a class="btn ghost" href="https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa">تنزيل IPA</a></div>
+<p style="margin-top:16px">من الحاسوب أو a-Shell:</p><code>curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh | bash</code>
+<div class="row"><button class="btn ghost back" type="button">→ رجوع</button><button class="btn next" type="button">متابعة ←</button></div></section>
+<section class="card" data-step="4"><h2>٥ · التثبيت <small>Install</small></h2><p>بعد ظهور التطبيق على الشاشة الرئيسية:</p>
+<label class="check"><input type="checkbox">وثّقت الشهادة من الإعدادات ← عام ← إدارة VPN والجهاز</label>
+<label class="check"><input type="checkbox">فتحت Zenith Signer وسجّلت الدخول محلياً داخل التطبيق</label>
+<label class="check"><input type="checkbox">استوردت ملف الاقتران المحفوظ داخل التطبيق</label>
+<div class="ok" id="done" style="display:block">🎉 جاهز — وقّع تطبيقاتك من داخل Zenith، وبدون تحديث إجباري أبداً.</div>
+<div class="row"><button class="btn ghost back" type="button">→ رجوع</button><a class="btn" href="./">عودة لصفحة التثبيت</a></div></section>
+<footer>Zenith Signer · <span dir="ltr">com.redmod</span> · كل البيانات في هذه الصفحة محلية على جهازك</footer>
+</div>
+<script>
+var names=['الإعداد','الاقتران','الحساب','التوقيع','التثبيت'],en=['Setup','Pair','Account','Sign','Install'];
+var cur=parseInt(localStorage.getItem('zenith-step')||'0',10);if(!(cur>=0&&cur<5))cur=0;
+var stepsEl=document.getElementById('steps');
+names.forEach(function(n,i){var d=document.createElement('div');d.className='step';d.innerHTML='<i>'+(i+1)+'</i>'+n+'<br><small>'+en[i]+'</small>';d.onclick=function(){go(i)};stepsEl.appendChild(d);});
+function go(i){cur=Math.max(0,Math.min(4,i));localStorage.setItem('zenith-step',String(cur));
+document.querySelectorAll('.card').forEach(function(c){c.classList.toggle('on',+c.dataset.step===cur)});
+document.querySelectorAll('.step').forEach(function(s,j){s.classList.toggle('on',j===cur);s.classList.toggle('done',j<cur);if(j<cur)s.querySelector('i').textContent='✓';else s.querySelector('i').textContent=j+1;});
+document.getElementById('fill').style.width=((cur+1)*20)+'%';window.scrollTo({top:0,behavior:'smooth'});}
+document.querySelectorAll('.next').forEach(function(b){b.onclick=function(){go(cur+1)}});
+document.querySelectorAll('.back').forEach(function(b){b.onclick=function(){go(cur-1)}});
+var em=document.getElementById('email');em.value=localStorage.getItem('zenith-email')||'';
+em.addEventListener('input',function(){localStorage.setItem('zenith-email',em.value.trim())});
+var pf=document.getElementById('pairFile'),ok=document.getElementById('pairOk');
+function showPair(n){if(n){ok.style.display='block';ok.textContent='✓ ملف الاقتران محفوظ: '+n;}}
+showPair(localStorage.getItem('zenith-pairing'));
+pf.addEventListener('change',function(){if(pf.files&&pf.files[0]){localStorage.setItem('zenith-pairing',pf.files[0].name);showPair(pf.files[0].name);}});
+go(cur);
+</script>
+</body>
+</html>

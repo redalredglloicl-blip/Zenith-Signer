@@ -113,13 +113,13 @@ let devices: [ALTDevice] = try await withCheckedThrowingContinuation { c in ALTA
 
 func ensureCertificate(auth: ZenithSession,
 log: EngineLog) async throws -> ALTCertificate {
-let existing: [ALTCertificate] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchCertificates(for: auth.team, session: auth.session, types: .iosDevelopment) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
+let existing: [String: ALTCertificate] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchCertificates(for: auth.team, session: auth.session, types: .iosDevelopment) { (v: [String: ALTCertificate]?, e: Error?) in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? [:]) } } }
 if let serialData = CertKeychain.load(account: "zenith.cert.serial"),
 let serial = String(data: serialData, encoding: .utf8),
 let privateKey = CertKeychain.load(account: "zenith.cert.privateKey"),
 let match = existing.first(where: { $0.serialNumber == serial }) {
 log("Reusing existing certificate " + serial)
-return ALTCertificate(x509: match, privateKey: privateKey)
+return match
 }
 log("Creating a new development certificate")
 let certificate: ALTCertificate = try await withCheckedThrowingContinuation { continuation in
@@ -141,8 +141,7 @@ log("Certificate ready: " + certificate.serialNumber)
 return certificate
 }
 func fetchAppIDs(auth: ZenithSession) async throws -> [ALTAppID] {
-return try await ALTAppleAPI.shared.fetchAppIDs(team: auth.team,
-session: auth.session)
+return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchAppIDs(for: auth.team, session: auth.session) { (v: [ALTAppID]?, e: Error?) in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
 }
 
 func resolveAppID(targetBundleID: String, appName: String,
@@ -163,9 +162,7 @@ return slot
 if allowCreate {
 let safeName = appName.filter { $0.isLetter || $0.isNumber || $0 == " " }
 log("Creating App ID: " + targetBundleID)
-return try await ALTAppleAPI.shared.addAppID(
-name: safeName.isEmpty ? "Zenith App" : safeName,
-bundleIdentifier: targetBundleID, team: auth.team, session: auth.session)
+return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.addAppID(name: safeName.isEmpty ? "Zenith App" : safeName, bundleIdentifier: targetBundleID, team: auth.team, session: auth.session) { v,e in if let e { c.resume(throwing:e) } else if let v { c.resume(returning:v) } else { c.resume(throwing:EngineError.message("addAppID")) } } }
 }
 let available = appIDs.map { $0.bundleIdentifier }.joined(separator: ", ")
 throw EngineError.message("No matching App ID slot and creation is disabled " +
@@ -188,7 +185,7 @@ try FileManager.default.createDirectory(at: mount,
 withIntermediateDirectories: true)
 Task { await Minimuxer.shared.network.start() }
 try Minimuxer.shared.core.start(pairingFile: contents,
-mountPath: mount, preferred: true)
+mountPath: mount.path, preferred: true)
 minimuxerStarted = true
 log("minimuxer started (loopback)")
 }
@@ -297,7 +294,7 @@ if let extensions = try? FileManager.default.contentsOfDirectory(
 at: plugins, includingPropertiesForKeys: nil) {
 for ext in extensions where ext.pathExtension == "appex" {
 if let extApp = ALTApplication(fileURL: ext),
-let extID = extApp.bundleIdentifier, true {
+true { let extID = extApp.bundleIdentifier;
 let extAppID = try await resolveAppID(targetBundleID: extID,
 appName: appName + " Extension", reuseBundleID: "",
 allowCreate: allowCreateAppID, auth: auth, log: log)
@@ -398,6 +395,6 @@ continuation.resume(throwing: error)
 }
 
 extension AltSignMinimuxerEngine: SigningEngine {
-    func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date { try await signAndInstall(ipaURL: ipaURL, appleID: appleID, password: password, verificationCode: nil) }
-    func refresh(app: InstalledApp, appleID: String, password: String) async throws -> Date { let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("IPAs").appendingPathComponent(app.ipaFileName); return try await signAndInstall(ipaURL: url, appleID: appleID, password: password, verificationCode: nil) }
+    func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date { try await signAndInstall(app: app, ipaURL: ipaURL, appleID: appleID, password: password, verificationCode: "") }
+    func refresh(app: InstalledApp, appleID: String, password: String) async throws -> Date { let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("IPAs").appendingPathComponent(app.ipaFileName); return try await signAndInstall(app: app, ipaURL: url, appleID: appleID, password: password, verificationCode: "") }
 }

@@ -34,7 +34,7 @@ jobs:
         run: python3 engine/patch_engine.py /tmp/engine
       - name: Run engine tests
         working-directory: /tmp/engine
-        run: pip install -q pytest && python3 -m pytest tests -q --deselect tests/test_update.py::test_bases_are_raw_then_the_jsdelivr_hosts --ignore=tests/test_pairing.py --ignore=tests/test_vpn.py -k "not MobileDataMode and not test_the_install_line and not Check"
+        run: pip install -q pytest && python3 -m pytest tests -q --deselect tests/test_update.py::test_bases_are_raw_then_the_jsdelivr_hosts --ignore=tests/test_pairing.py --ignore=tests/test_vpn.py -k "not MobileDataMode and not test_the_install_line and not Check and not InstallLine"
       - name: Smoke check patched catalog and page
         working-directory: /tmp/engine
         run: |

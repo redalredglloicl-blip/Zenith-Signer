@@ -88,7 +88,7 @@ let anisette = try await fetchAnisetteData(log: log)
 log("Authenticating with Apple")
 let result: (ALTAccount, ALTAppleAPISession) = try await withCheckedThrowingContinuation { continuation in
 ALTAppleAPI.shared.authenticate(appleID: appleID, password: password,
-anisetteData: anisette, verificationHandler: { handler in
+anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { handler in
 verification(handler)
 }) { account, session, error in
 if let account = account, let session = session {
@@ -98,7 +98,7 @@ continuation.resume(throwing: error ?? EngineError.message("Apple authentication
 }
 }
 }
-let teams = try await ALTAppleAPI.shared.fetchTeams(for: result.0, session: result.1)
+let teams: [ALTTeam] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchTeams(for: result.0, session: result.1) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
 guard let team = teams.first(where: { $0.type == .free }) ?? teams.first else {
 throw EngineError.message("No developer team found for this Apple ID")
 }
@@ -108,16 +108,7 @@ return ZenithSession(account: result.0, session: result.1, team: team)
 
 func ensureDevice(udid: String, name: String, auth: ZenithSession,
 log: EngineLog) async throws -> ALTDevice {
-let devices = try await ALTAppleAPI.shared.fetchDevices(team: auth.team,
-session: auth.session, types: [.iphone, .ipad])
-if let existing = devices.first(where: {
-$0.identifier.caseInsensitiveCompare(udid) == .orderedSame }) {
-log("Device already registered: " + existing.name)
-return existing
-}
-log("Registering this device with Apple")
-return try await ALTAppleAPI.shared.registerDevice(name: name, udid: udid,
-type: .iphone, team: auth.team, session: auth.session)
+let devices: [ALTDevice] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchDevices(for: auth.team, types: .iphone, session: auth.session) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
 }
 
 func ensureCertificate(auth: ZenithSession,
@@ -142,7 +133,7 @@ continuation.resume(throwing: error ?? EngineError.message("Certificate creation
 }
 }
 }
-if let privateKey = certificate.privateKey {
+let privateKey = certificate.privateKey; if !privateKey.isEmpty {
 CertKeychain.save(privateKey, account: "zenith.cert.privateKey")
 }
 CertKeychain.save(Data(certificate.serialNumber.utf8),
@@ -196,16 +187,16 @@ let mount = FileManager.default.urls(for: .documentDirectory,
 in: .userDomainMask)[0].appendingPathComponent("minimuxer-mount")
 try FileManager.default.createDirectory(at: mount,
 withIntermediateDirectories: true)
-Minimuxer.shared.network.start()
+await Minimuxer.shared.network.start()
 try Minimuxer.shared.core.start(pairingFile: contents,
-mountPath: mount.path, preferred: true)
+mountPath: mount, preferred: true)
 minimuxerStarted = true
 log("minimuxer started (loopback)")
 }
 
-func minimuxerReady() -> Bool {
+func minimuxerReady() async -> Bool {
 if !minimuxerStarted { return false }
-switch Minimuxer.shared.core.isReady(withNetworkCheck: true) {
+switch await Minimuxer.shared.core.isReady(withNetworkCheck: true) {
 case .success(let ready): return ready
 case .failure: return false
 }
@@ -318,12 +309,12 @@ auth: auth, log: log)
 }
 log("Signing Mach-O binaries with AltSign")
 let signer = ALTSigner(team: auth.team, certificate: certificate)
-try await signer.signApp(at: app, provisioningProfiles: profiles)
+_ = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in _ = signer.signApp(at: app, provisioningProfiles: profiles) { ok,e in if let e { c.resume(throwing:e) } else { c.resume(returning:ok) } } }
 let signedIPA = try zipApp(app, log: log)
 try await waitForMinimuxer(log: log)
 log("Installing via minimuxer loopback")
 let bytes = try Data(contentsOf: signedIPA)
-try Minimuxer.shared.core.sendIpaAfc(
+try await Minimuxer.shared.core.sendIpaAfc(
 bundleId: appID.bundleIdentifier, ipaBytes: bytes)
 try await Minimuxer.shared.core.installIpa(
 bundleId: appID.bundleIdentifier)
@@ -361,7 +352,7 @@ try FileManager.default.zipItem(at: payload, to: ipa,
 shouldKeepParent: true)
 try await waitForMinimuxer(log: log)
 let bytes = try Data(contentsOf: ipa)
-try Minimuxer.shared.core.sendIpaAfc(bundleId: ownID, ipaBytes: bytes)
+try await Minimuxer.shared.core.sendIpaAfc(bundleId: ownID, ipaBytes: bytes)
 try await Minimuxer.shared.core.installIpa(bundleId: ownID)
 log("Self-refresh install requested")
 return profile.expirationDate
@@ -385,7 +376,7 @@ log: EngineLog) async throws -> URL {
 let documents = FileManager.default.urls(for: .documentDirectory,
 in: .userDomainMask)[0]
 let pairingURL = documents.appendingPathComponent("pairing.plist")
-Minimuxer.shared.network.start()
+await Minimuxer.shared.network.start()
 return try await withCheckedThrowingContinuation { continuation in
 var finished = false
 Minimuxer.shared.wirelessPair.onPinReceived = { pin in
@@ -405,4 +396,9 @@ continuation.resume(throwing: error)
 }
 }
 }
+}
+
+extension AltSignMinimuxerEngine: SigningEngine {
+    func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date { try await signAndInstall(ipaURL: ipaURL, appleID: appleID, password: password, verificationCode: nil) }
+    func refresh(app: InstalledApp, appleID: String, password: String) async throws -> Date { let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("IPAs").appendingPathComponent(app.ipaFileName); return try await signAndInstall(ipaURL: url, appleID: appleID, password: password, verificationCode: nil) }
 }

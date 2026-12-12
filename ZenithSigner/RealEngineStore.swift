@@ -20,12 +20,12 @@ current?(code)
 
 extension AppStore {
 func engineLog(_ text: String) {
-Task { @MainActor in self.message = text }
+Task { @MainActor in self.statusMessage = text }
 }
 func submitVerificationCode(_ code: String) {
 let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
 VerificationBridge.shared.submit(trimmed.isEmpty ? nil : trimmed)
-message = "Verification code submitted"
+statusMessage = "Verification code submitted"
 }
 func pairingFileURL() -> URL {
 let documents = FileManager.default.urls(for: .documentDirectory,
@@ -35,24 +35,24 @@ return documents.appendingPathComponent("pairingFile.plist")
 func startMinimuxerFromPairing() throws {
 let url = pairingFileURL()
 guard FileManager.default.fileExists(atPath: url.path) else {
-throw EngineError.message("Pairing file missing. Import it or use wireless pairing.")
+throw EngineError.statusMessage("Pairing file missing. Import it or use wireless pairing.")
 }
-try AltSignMinimuxerEngine.shared.startMinimuxer(pairingFile: url) { text in
+try await AltSignMinimuxerEngine.shared.startMinimuxer(pairingFile: url) { text in
 self.engineLog(text)
 }
-loopbackReady = AltSignMinimuxerEngine.shared.minimuxerReady()
+loopbackUp = await AltSignMinimuxerEngine.shared.minimuxerReady()
 }
 func authenticatedSession() async throws -> ZenithSession {
 let email = account.email.trimmingCharacters(in: .whitespacesAndNewlines)
 guard !email.isEmpty else {
-throw EngineError.message("Enter your Apple ID first")
+throw EngineError.statusMessage("Enter your Apple ID first")
 }
 guard let password = KeychainStore.password(), !password.isEmpty else {
-throw EngineError.message("Enter your Apple password on this device first")
+throw EngineError.statusMessage("Enter your Apple password on this device first")
 }
 VerificationBridge.shared.onRequest = { [weak self] in
 Task { @MainActor in
-self?.message = "Enter the 6-digit Apple verification code below"
+self?.statusMessage = "Enter the 6-digit Apple verification code below"
 }
 }
 let auth = try await AltSignMinimuxerEngine.shared.authenticate(
@@ -69,7 +69,7 @@ try startMinimuxerFromPairing()
 try await AltSignMinimuxerEngine.shared.waitForMinimuxer { text in
 self.engineLog(text)
 }
-loopbackReady = true
+loopbackUp = true
 let udid = try await AltSignMinimuxerEngine.shared.deviceUDID { text in
 self.engineLog(text)
 }
@@ -87,7 +87,7 @@ extension AppStore {
 func signAndInstallReal(app: SignedApp) {
 if isRefreshing { return }
 isRefreshing = true
-message = "Signing and installing " + app.name
+statusMessage = "Signing and installing " + app.name
 Task { @MainActor in
 defer { self.isRefreshing = false }
 do {
@@ -98,7 +98,7 @@ in: .userDomainMask)[0]
 let ipa = documents.appendingPathComponent("ImportedIPAs")
 .appendingPathComponent(app.fileName)
 guard FileManager.default.fileExists(atPath: ipa.path) else {
-throw EngineError.message("Imported IPA file missing: " + app.fileName)
+throw EngineError.statusMessage("Imported IPA file missing: " + app.fileName)
 }
 let reuse = UserDefaults.standard.string(forKey: "zenith.reuseBundleID") ?? ""
 let allowCreate = UserDefaults.standard.bool(forKey: "zenith.allowCreateAppID")
@@ -112,16 +112,16 @@ self.apps[index].expiryDate = expiry
 self.apps[index].status = .active
 }
 self.saveState()
-self.message = "Signed and installed: " + app.name
+self.statusMessage = "Signed and installed: " + app.name
 } catch {
-self.message = error.localizedDescription
+self.statusMessage = error.localizedDescription
 }
 }
 }
 func selfRefreshReal() {
 if isRefreshing { return }
 isRefreshing = true
-message = "Self-refresh started"
+statusMessage = "Self-refresh started"
 Task { @MainActor in
 defer { self.isRefreshing = false }
 do {
@@ -132,21 +132,21 @@ auth: auth, certificate: certificate) { text in
 self.engineLog(text)
 }
 UserDefaults.standard.set(expiry, forKey: "zenith.selfExpiry")
-self.message = "Self-refresh requested, profile expires " +
+self.statusMessage = "Self-refresh requested, profile expires " +
 String(describing: expiry)
 } catch {
-self.message = error.localizedDescription
+self.statusMessage = error.localizedDescription
 }
 }
 }
 func wirelessPairReal() {
-message = "Wireless pairing started"
+statusMessage = "Wireless pairing started"
 Task { @MainActor in
 do {
 let url = try await AltSignMinimuxerEngine.shared.wirelessPair(
 pinHandler: { pin in
 Task { @MainActor in
-self.message = "Pairing PIN: " + pin
+self.statusMessage = "Pairing PIN: " + pin
 }
 }, log: { text in self.engineLog(text) })
 self.pairing.fileName = url.lastPathComponent
@@ -155,20 +155,20 @@ self.pairing.lastChecked = Date()
 self.saveState()
 try self.startMinimuxerFromPairing()
 self.checkLoopback()
-self.message = "Wireless pairing complete"
+self.statusMessage = "Wireless pairing complete"
 } catch {
-self.message = error.localizedDescription
+self.statusMessage = error.localizedDescription
 }
 }
 }
 func checkLoopbackReal() {
 do {
 try startMinimuxerFromPairing()
-loopbackReady = AltSignMinimuxerEngine.shared.minimuxerReady()
-message = loopbackReady ? "minimuxer ready" :
+loopbackUp = await AltSignMinimuxerEngine.shared.minimuxerReady()
+statusMessage = loopbackUp ? "minimuxer ready" :
 "minimuxer started, enable LocalDevVPN and retry"
 } catch {
-message = error.localizedDescription
+statusMessage = error.localizedDescription
 }
 }
 }

@@ -88,3 +88,5 @@ enum ZenithIdentity {
     static let selfBundleID = "com.redmod"
     static let selfName = "Zenith Signer"
 }
+
+typealias SignedApp = InstalledApp

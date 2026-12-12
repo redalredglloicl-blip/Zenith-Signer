@@ -38,8 +38,9 @@ final class AltSignMinimuxerEngine: SigningEngine {
     func signAndInstall(app: InstalledApp, ipaURL: URL, appleID: String, password: String) async throws -> Date {
         try await ensureMinimuxer()
         let udid = try await Minimuxer.shared.core.fetchUDID()
-        let session = try await authenticate(appleID: appleID, password: password)
-        let team = try await fetchTeam(session: session)
+        let auth = try await authenticate(appleID: appleID, password: password)
+        let session = auth.session
+        let team = try await fetchTeam(account: auth.account, session: session)
         try await ensureDevice(udid: udid, team: team, session: session)
         let certificate = try await ensureCertificate(team: team, session: session)
 
@@ -87,15 +88,15 @@ final class AltSignMinimuxerEngine: SigningEngine {
 
     // MARK: - Apple account (local only; password never leaves the device except to Apple)
 
-    private func authenticate(appleID: String, password: String) async throws -> ALTAppleAPISession {
+    private func authenticate(appleID: String, password: String) async throws -> (account: ALTAccount, session: ALTAppleAPISession) {
         let anisette = try await fetchAnisette()
         return try await withCheckedThrowingContinuation { continuation in
             ALTAppleAPI.shared.authenticate(appleID: appleID, password: password, anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { completion in
                 // The UI collects the password only; a 2FA code can be appended
                 // to the password by the user if Apple requests one.
                 completion(nil)
-            }, completionHandler: { _, session, error in
-                if let session { continuation.resume(returning: session) }
+            }, completionHandler: { account, session, error in
+                if let account, let session { continuation.resume(returning: (account: account, session: session)) }
                 else { continuation.resume(throwing: error ?? EngineError.message("فشل تسجيل الدخول إلى Apple ID.")) }
             })
         }
@@ -120,9 +121,9 @@ final class AltSignMinimuxerEngine: SigningEngine {
 
     // MARK: - AltSign operations (exact develop-branch signatures)
 
-    private func fetchTeam(session: ALTAppleAPISession) async throws -> ALTTeam {
+    private func fetchTeam(account: ALTAccount, session: ALTAppleAPISession) async throws -> ALTTeam {
         let teams: [ALTTeam] = try await withCheckedThrowingContinuation { continuation in
-            ALTAppleAPI.shared.fetchTeams(for: session) { teams, error in
+            ALTAppleAPI.shared.fetchTeams(for: account, session: session) { teams, error in
                 if let teams { continuation.resume(returning: teams) }
                 else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب فريق Apple ID.")) }
             }
@@ -135,7 +136,7 @@ final class AltSignMinimuxerEngine: SigningEngine {
 
     private func ensureDevice(udid: String, team: ALTTeam, session: ALTAppleAPISession) async throws {
         let devices: [ALTDevice] = try await withCheckedThrowingContinuation { continuation in
-            ALTAppleAPI.shared.fetchDevices(for: team, session: session) { devices, error in
+            ALTAppleAPI.shared.fetchDevices(for: team, types: [.iphone], session: session) { devices, error in
                 if let devices { continuation.resume(returning: devices) }
                 else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب الأجهزة المسجلة.")) }
             }
@@ -192,10 +193,10 @@ final class AltSignMinimuxerEngine: SigningEngine {
 
     private func fetchProfile(appID: ALTAppID, team: ALTTeam, session: ALTAppleAPISession) async throws -> ALTProvisioningProfile {
         try await withCheckedThrowingContinuation { continuation in
-            ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, team: team, session: session) { profile, error in
+            ALTAppleAPI.shared.fetchProvisioningProfile(for: appID, deviceType: .iphone, team: team, session: session, completionHandler: { profile, error in
                 if let profile { continuation.resume(returning: profile) }
                 else { continuation.resume(throwing: error ?? EngineError.message("تعذر جلب ملف التوفير.")) }
-            }
+            })
         }
     }
 

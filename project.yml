@@ -31,14 +31,20 @@ targets:
       path: ZenithSigner/Info.plist
       properties:
         CFBundleDisplayName: Zenith Signer
-        CFBundleShortVersionString: "1.1.0"
-        CFBundleVersion: "2"
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleIdentifier: $(PRODUCT_BUNDLE_IDENTIFIER)
+        CFBundleInfoDictionaryVersion: "6.0"
+        CFBundleName: $(PRODUCT_NAME)
+        CFBundlePackageType: APPL
+        CFBundleShortVersionString: "1.1.1"
+        CFBundleVersion: "3"
+        LSRequiresIPhoneOS: true
         UILaunchStoryboardName: ""
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
-        NSLocalNetworkUsageDescription: "Local network is used by minimuxer for loopback install and refresh on this device."
+        NSLocalNetworkUsageDescription: "تُستخدم الشبكة المحلية للتثبيت والتجديد على هذا الجهاز عبر LocalDevVPN."
         NSBonjourServices:
           - _apple-mobdev2._tcp
           - _remotepairing._tcp

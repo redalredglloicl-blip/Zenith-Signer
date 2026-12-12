@@ -1,75 +1,56 @@
 #!/bin/sh
-# Zenith Signer — first-install bootstrap for a-Shell.
-# Original script. It never asks for your Apple password.
-# Sign-in happens only inside the signer app on your device.
-#
-# Usage (in a-Shell):
-#   curl -fsSL <RAW_URL_OF_THIS_SCRIPT> -o install.sh
-#   sh install.sh [IPA_URL] [EXPECTED_SHA256]
-#
-# While the repository is private, raw/release URLs need your GitHub
-# sign-in, so pass a download URL you obtained while signed in, or
-# copy ZenithSigner-unsigned.ipa into a-Shell's Documents first.
+# Zenith Signer (com.redmod) — original first-install flow for a-Shell / macOS.
+# Downloads the unsigned IPA with a progress bar, saves the pairing file
+# location, then opens a local installer page:
+#   Setup -> Pair -> Account -> Sign -> Install
+# It never asks for your Apple password. Sign-in happens only inside
+# the Zenith Signer app on your device.
+# Usage: curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh | sh
 set -eu
-
 IPA_URL="${1:-${ZENITH_IPA_URL:-https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa}}"
-EXPECTED_SHA256="${2:-${ZENITH_IPA_SHA256:-}}"
-DEST="${HOME}/Documents/ZenithSigner-unsigned.ipa"
-mkdir -p "${HOME}/Documents"
-
-echo "Zenith Signer — التثبيت الأول"
-echo "لا تحديث إجباري أبداً. لا تُدخل كلمة مرور Apple هنا ولا في أي محادثة."
-
-if [ -n "$IPA_URL" ]; then
-  echo "جارٍ تنزيل IPA..."
-  curl -fL "$IPA_URL" -o "$DEST"
-elif [ -f "$DEST" ]; then
-  echo "وجدت IPA موجوداً مسبقاً: $DEST"
+INSTALLER_URL="https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/docs/installer.html"
+BASE="${HOME}/Documents/ZenithSigner"
+mkdir -p "$BASE"
+IPA="$BASE/ZenithSigner-unsigned.ipa"
+PAGE="$BASE/installer.html"
+PAIRING="$BASE/pairing.mobiledevicepairing"
+echo ""
+echo "  ✦ Zenith Signer — com.redmod"
+echo "  موقّع IPA على الجهاز · بدون تحديث إجباري أبداً"
+echo ""
+echo "[1/4] جارٍ تنزيل ZenithSigner-unsigned.ipa ..."
+curl -fL --progress-bar "$IPA_URL" -o "$IPA"
+echo "✓ اكتمل التنزيل: $IPA"
+if [ -f "$PAIRING" ]; then
+  echo "✓ ملف الاقتران محفوظ مسبقاً: $PAIRING"
 else
-  echo "لم يُعطَ رابط تنزيل ولم يوجد IPA في Documents." >&2
-  echo "نزّل ZenithSigner-unsigned.ipa من إصدارات المستودع (وأنت مسجّل الدخول إلى GitHub) وضعه في مجلد a-Shell Documents، أو مرّر الرابط كوسيط أول." >&2
-  exit 1
+  echo "• ملف الاقتران غير موجود بعد — ستختاره وتحفظه في خطوة Pair:"
+  echo "  $PAIRING"
 fi
-
-if [ -n "$EXPECTED_SHA256" ]; then
-  echo "جارٍ التحقق من SHA-256..."
-  ACTUAL=$(python3 -c "import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$DEST")
-  if [ "$ACTUAL" != "$EXPECTED_SHA256" ]; then
-    echo "بصمة SHA-256 غير مطابقة! أوقف التثبيت." >&2
-    echo "المتوقعة: $EXPECTED_SHA256" >&2
-    echo "الفعلية:  $ACTUAL" >&2
-    exit 1
-  fi
-  echo "البصمة مطابقة."
-fi
-
-# LocalDevVPN loopback reachability (best effort; python3 ships with a-Shell).
+echo "[2/4] جارٍ تجهيز صفحة المثبّت المحلية ..."
+curl -fsSL "$INSTALLER_URL" -o "$PAGE" || echo "تعذّر تنزيل الصفحة؛ افتح: https://redalredglloicl-blip.github.io/Zenith-Signer/installer.html"
+echo "✓ الصفحة المحلية: $PAGE"
+echo "[3/4] فحص اتصال LocalDevVPN (اختياري) ..."
 python3 - <<'PY' || true
 import socket
-s = socket.socket()
-s.settimeout(3)
+s = socket.socket(); s.settimeout(3)
 try:
-    s.connect(("10.7.0.1", 62078))
-    print("LocalDevVPN: متصل (10.7.0.1:62078)")
+    s.connect(("10.7.0.1", 62078)); print("✓ LocalDevVPN متصل (10.7.0.1:62078)")
 except Exception:
-    print("LocalDevVPN: غير متصل بعد — فعّله قبل التوقيع/التثبيت/التجديد.")
+    print("• LocalDevVPN غير متصل بعد — فعّله قبل التوقيع/التثبيت/التجديد.")
 finally:
     s.close()
 PY
-
-cat <<'EOF'
-
-الخطوات التالية (التثبيت الأول فقط):
-1. فعّل Developer Mode: الإعدادات ← الخصوصية والأمان ← وضع المطوّر، ثم أعد التشغيل.
-2. فعّل LocalDevVPN وابقِه متصلاً.
-3. وقّع ZenithSigner-unsigned.ipa مرة واحدة بالموقّع الحالي لديك،
-   مستخدماً نفس الـ Bundle ID: com.redmod
-   - خانات App ID لديك 0: لا تنشئ Bundle ID جديداً.
-   - يمكن التضحية بـ ZenithTestApp / ZenithSigner التجريبيين إن لزم.
-   - لا تحذف Zenith Studio ولا E-Sign.
-4. افتح Zenith Signer، استورد ملف الاقتران، وسجّل الدخول بحساب Apple
-   على الجهاز فقط. بعدها يجدّد التطبيق نفسه قبل انتهاء الأيام السبعة
-   بنفس الخانة، دون تحديث إجباري أبداً.
-EOF
-
-echo "تم. ملف IPA جاهز في: $DEST"
+echo "[4/4] فتح المثبّت: Setup ← Pair ← Account ← Sign ← Install"
+if command -v python3 >/dev/null 2>&1; then
+  (cd "$BASE" && python3 -m http.server 8765 >/dev/null 2>&1 &)
+  sleep 1
+  echo "  http://127.0.0.1:8765/installer.html"
+  if command -v open >/dev/null 2>&1; then
+    open "http://127.0.0.1:8765/installer.html" || true
+  fi
+else
+  echo "  افتح الملف: $PAGE"
+fi
+echo ""
+echo "تذكير: كلمة مرور Apple تُدخل فقط داخل تطبيق Zenith Signer على جهازك."

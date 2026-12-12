@@ -1,0 +1,74 @@
+name: Build local installer engine
+
+# Vendors the pinned siboot/BariStore a-Shell engine (MIT), adapts it to
+# Zenith Signer (engine/patch_engine.py), runs its test suite, builds the
+# hash-pinned zip, and publishes install.sh + zip into this repository.
+# The engine page runs on 127.0.0.1 in a-Shell: Apple email/password and
+# 2FA are entered locally, pairing is generated on-device with a code
+# entered in Settings > Developer Mode, then it signs and installs.
+on:
+  push:
+    paths:
+      - "engine/patch_engine.py"
+      - ".github/workflows/build-engine.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  SIBOOT_SHA: 899a48652c096baa0ba36c8c0f28a6638e30c7c1
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone pinned engine
+        run: |
+          git clone --filter=blob:none https://github.com/FrizzleM/siboot.git /tmp/siboot
+          git -C /tmp/siboot checkout "$SIBOOT_SHA"
+          cp -R /tmp/siboot/ashell /tmp/engine
+      - name: Adapt engine to Zenith Signer
+        run: python3 engine/patch_engine.py /tmp/engine
+      - name: Run engine tests
+        working-directory: /tmp/engine
+        run: pip install -q pytest && python3 -m pytest tests -q
+      - name: Smoke check patched catalog and page
+        working-directory: /tmp/engine
+        run: |
+          python3 - <<'PY'
+          from siboot import catalog
+          assert catalog.ALL[0] == catalog.ZENITH
+          assert catalog.NAMES[catalog.ZENITH] == "Zenith Signer"
+          assert catalog.BUNDLE_IDS[catalog.ZENITH] == "com.redmod"
+          assert catalog.recognize("ZenithSigner-unsigned.ipa") == catalog.ZENITH
+          page = open("siboot/web.html", encoding="utf-8").read()
+          for needle in ("password", "Developer Mode", "Zenith Signer"):
+              assert needle.lower() in page.lower(), needle
+          print("catalog + page smoke OK")
+          PY
+      - name: Build hash-pinned zip and installer
+        working-directory: /tmp/engine
+        run: python3 build.py --write-installer
+      - name: Publish into this repository
+        run: |
+          set -eu
+          mkdir -p ashell/bin docs scripts
+          cp /tmp/engine/bin/siboot-*.zip ashell/bin/
+          cp /tmp/engine/install.sh ashell/install.sh
+          cp /tmp/engine/install.sh docs/install.sh
+          cp /tmp/engine/install.sh scripts/install.sh
+          cp /tmp/engine/THIRD_PARTY_NOTICES.md ashell/THIRD_PARTY_NOTICES.md
+          ls -l ashell/bin
+          grep -E "ZIP_(NAME|SHA256)=" ashell/install.sh
+          sh -n ashell/install.sh
+      - name: Commit published engine
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add ashell docs/install.sh scripts/install.sh
+          if git diff --cached --quiet; then echo "no changes"; exit 0; fi
+          git commit -m "نشر محرك التثبيت المحلي v4 (Apple ID + 2FA + اقتران + توقيع + تثبيت)"
+          git push

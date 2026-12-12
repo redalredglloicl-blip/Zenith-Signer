@@ -21,7 +21,7 @@
 # a-Shell and a-Shell mini name themselves in TERM_PROGRAM, as Zenith Signer reads it
 # (Zenith Signer/ashell.py). Pasted anywhere else (Open Minis, a computer), the line
 # installs nothing and says where Zenith Signer runs (as Zenith Signer 1.3.0's does).
-SHA256=5e9a018ca4e6f1de13dd008360e9592046310c483ad8bc7564c0c42223b95b75
+SHA256=8142e28a8eae2a42c7a47a57d363bc12577f7b17c8a53888c98fd558a7a3e08d
 VERSION=2.3.0-zenith.4
 BRANCH=main
 FILE=ashell/bin/siboot.zip

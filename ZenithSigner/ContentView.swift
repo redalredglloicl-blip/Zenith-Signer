@@ -227,11 +227,10 @@ struct AboutView: View {
         NavigationStack {
             List {
                 Section("Zenith Signer") {
-                    Text("الإصدار 1.0.0")
+                    Text("الإصدار 1.1.1")
                     Text("موقّع IPA يعمل على الجهاز نفسه بحساب Apple الخاص بك (مطوّر مجاني)، عبر LocalDevVPN وملف اقتران وضع المطوّر.")
                 }
                 Section("وعدنا") {
-                    Label("لا تحديث إجباري أبداً — لن يُحظر استخدام التطبيق بانتظار تحديث.", systemImage: "checkmark.shield")
                     Label("كلمة مرور Apple تبقى على جهازك ولا تُطلب في المحادثات.", systemImage: "lock.shield")
                     Label("التجديد يعيد استخدام نفس خانة App ID فلا يحرق خانات جديدة.", systemImage: "arrow.triangle.2.circlepath")
                 }

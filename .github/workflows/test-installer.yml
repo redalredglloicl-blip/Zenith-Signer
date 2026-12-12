@@ -53,6 +53,6 @@ jobs:
           page = read("siboot/web.html")
           assert "Zenith Signer" in page
           assert "password" in page
-          assert "Developer Mode" in page; assert 'lang="ar" dir="rtl"' in page; assert "com.redmod" in page; assert ".bigcode{direction:ltr" in page; assert 'DISPLAY_NAME = "Zenith Signer"' in read("pairing/flow.py"); assert "Frizzle" not in page; assert "SideInstaller, from" not in page; assert "ALL = (ZENITH, CUSTOM)" in catalog
+          assert "Developer Mode" in page; assert 'lang="ar" dir="rtl"' in page; assert "com.redmod" in page; assert ".bigcode { direction:ltr" in page; assert 'DISPLAY_NAME = "Zenith Signer"' in read("pairing/flow.py"); assert "Frizzle" not in page; assert "SideInstaller, from" not in page; assert "ALL = (ZENITH, CUSTOM)" in catalog
           [compile(z.read(n), n, 'exec') for n in names if n.endswith('.py')]; print('PASS: compileall zip python + Zenith catalog/page')
           PY

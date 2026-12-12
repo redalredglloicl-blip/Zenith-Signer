@@ -1,13 +1,16 @@
 name: Test installer script
 
-# Regression test for the [4/4] hang: install.sh must start the local
-# server, open http://127.0.0.1:<port>/installer.html via a-Shell's
-# `internalbrowser` command (not `open`, which opens files), serve the
-# page, and keep running in the foreground until stopped.
+# Regression test for the [4/4] hang (installer v3): install.sh must
+# print its v3 marker, open the hosted installer page via a-Shell's
+# `internalbrowser` command (not `open`, which opens files), and exit
+# cleanly - no local server, no background job. docs/install.sh is the
+# GitHub Pages copy users actually download (raw.githubusercontent.com
+# served a stale cached script), so the two copies must stay identical.
 on:
   push:
     paths:
       - "scripts/install.sh"
+      - "docs/install.sh"
       - ".github/workflows/test-installer.yml"
   workflow_dispatch:
 
@@ -20,8 +23,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Syntax check
-        run: sh -n scripts/install.sh
+      - name: Syntax check and Pages copy in sync
+        run: |
+          sh -n scripts/install.sh
+          diff scripts/install.sh docs/install.sh
       - name: Run installer with stubbed a-Shell browser
         run: |
           set -eu
@@ -36,37 +41,19 @@ jobs:
               *) shift ;;
             esac
           done
-          case "$out" in
-            *.html) printf '<html>ZENITH-INSTALLER-OK</html>\n' > "$out" ;;
-            *) printf 'dummy-ipa' > "$out" ;;
-          esac
+          printf 'dummy' > "$out"
           EOF
           cat > "$work/bin/internalbrowser" <<EOF
           #!/bin/sh
           echo "\$1" > "$work/opened-url.txt"
           EOF
           chmod +x "$work/bin/curl" "$work/bin/internalbrowser"
-          HOME="$work/home" PATH="$work/bin:$PATH" sh scripts/install.sh > "$work/install.log" 2>&1 &
-          pid=$!
-          trap 'kill $pid 2>/dev/null || true' EXIT
-          for i in $(seq 1 100); do
-            [ -f "$work/opened-url.txt" ] && break
-            sleep 0.2
-          done
+          HOME="$work/home" PATH="$work/bin:$PATH" timeout 30 sh scripts/install.sh > "$work/install.log" 2>&1
           cat "$work/install.log"
+          grep -q "installer v3" "$work/install.log"
+          grep -q "\[4/4\]" "$work/install.log"
           test -f "$work/opened-url.txt"
           url="$(cat "$work/opened-url.txt")"
           echo "internalbrowser opened: $url"
-          case "$url" in
-            http://127.0.0.1:*/installer.html) ;;
-            *) echo "unexpected URL: $url"; exit 1 ;;
-          esac
-          body="$(curl -fsS "$url")"
-          echo "served page: $body"
-          case "$body" in
-            *ZENITH-INSTALLER-OK*) ;;
-            *) echo "installer page was not served"; exit 1 ;;
-          esac
-          kill -0 "$pid"
-          kill "$pid"
-          echo "PASS: server stayed up and page was opened via internalbrowser"
+          test "$url" = "https://redalredglloicl-blip.github.io/Zenith-Signer/installer.html"
+          echo "PASS: v3 opened the installer page and exited cleanly"

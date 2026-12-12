@@ -22,6 +22,7 @@ jobs:
           git clone --depth 1 --branch develop https://github.com/SideStore/minimuxer Dependencies/minimuxer
           git -C Dependencies/minimuxer submodule update --init --recursive || true
           git clone --depth 1 --branch develop https://github.com/SideStore/AltSign Dependencies/AltSign
+          git -C Dependencies/AltSign submodule update --init --recursive
           python3 - <<'PY'
           import pathlib, re
           p = pathlib.Path('Dependencies/AltSign/Package.swift')
@@ -34,10 +35,6 @@ jobs:
           assert '.library(\n            name: "OpenSSL"' not in s, s
           p.write_text(s)
           print(s)
-          q = pathlib.Path('Dependencies/minimuxer/Package.swift')
-          t = q.read_text().replace('"EMProxy"', '"Minimuxer"')
-          q.write_text(t)
-          print(t)
           PY
       - name: Install XcodeGen
         run: brew install xcodegen

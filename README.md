@@ -67,4 +67,4 @@ Zenith Signer — موقّع IPA على الجهاز بواجهة عربية RTL
 - تنزيل آخر IPA: https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa
 
 - المثبّت خطوة بخطوة: https://redalredglloicl-blip.github.io/Zenith-Signer/installer.html
-- أمر a-Shell ينزّل IPA بشريط تقدّم ويفتح المثبّت المحلي: `curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh | sh`
+- أمر a-Shell ينزّل IPA بشريط تقدّم ويفتح المثبّت المحلي: `curl -fsSL https://redalredglloicl-blip.github.io/Zenith-Signer/install.sh | sh`

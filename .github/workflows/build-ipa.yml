@@ -22,8 +22,17 @@ jobs:
           git clone --depth 1 --branch develop https://github.com/SideStore/minimuxer Dependencies/minimuxer
           git -C Dependencies/minimuxer submodule update --init --recursive || true
           git clone --depth 1 --branch develop https://github.com/SideStore/AltSign Dependencies/AltSign
-          sed -i '' 's/"OpenSSL"/"OpenSSLAltSign"/g' Dependencies/AltSign/Package.swift
-          grep -n OpenSSL Dependencies/AltSign/Package.swift
+          python3 - <<'PY'
+          import pathlib, re
+          p = pathlib.Path('Dependencies/AltSign/Package.swift')
+          s = p.read_text()
+          s = re.sub(r'\.library\(name: "OpenSSL", targets: \["OpenSSL"\]\),\n', '', s)
+          s = re.sub(r'\.binaryTarget\(\s*name: "OpenSSL",.*?\),\n', '', s, flags=re.S)
+          s = s.replace('dependencies: ["NativeBridge", "OpenSSL"]', 'dependencies: ["NativeBridge", .product(name: "OpenSSL", package: "RemotePairingKit")]')
+          s = s.replace('    targets: [', '    dependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\n    targets: [', 1)
+          p.write_text(s)
+          print(s)
+          PY
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project

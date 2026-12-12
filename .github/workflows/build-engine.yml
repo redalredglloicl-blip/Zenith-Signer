@@ -62,7 +62,7 @@ jobs:
           cp /tmp/engine/install.sh scripts/install.sh
           cp /tmp/engine/THIRD_PARTY_NOTICES.md ashell/THIRD_PARTY_NOTICES.md
           ls -l ashell/bin
-          grep -E "ZIP_(NAME|SHA256)=" ashell/install.sh
+          head -25 ashell/install.sh
           sh -n ashell/install.sh
       - name: Commit published engine
         run: |

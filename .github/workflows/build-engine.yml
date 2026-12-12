@@ -51,12 +51,12 @@ jobs:
           PY
       - name: Build hash-pinned zip and installer
         working-directory: /tmp/engine
-        run: python3 build.py --write-installer
+        run: python3 build.py
       - name: Publish into this repository
         run: |
           set -eu
           mkdir -p ashell/bin docs scripts
-          cp /tmp/engine/bin/siboot-*.zip ashell/bin/
+          cp /tmp/engine/bin/siboot.zip ashell/bin/
           cp /tmp/engine/install.sh ashell/install.sh
           cp /tmp/engine/install.sh docs/install.sh
           cp /tmp/engine/install.sh scripts/install.sh

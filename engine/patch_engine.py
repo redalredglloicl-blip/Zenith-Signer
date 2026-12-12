@@ -219,7 +219,7 @@ _brand("siboot/app.py", [
 # 1 Setup (VPN/loopback card) 2 Pair (popup+PiP) 3 Account (Apple ID)
 # 4 Sign + 5 Install (install button/progress). Code stays LTR in RTL.
 _brand("siboot/web.html", [
-    (".bigcode{", ".bigcode{direction:ltr;unicode-bidi:isolate;"),
+    (".bigcode {", ".bigcode { direction:ltr; unicode-bidi:isolate;"),
     ("'Pair this iPhone'", "'الخطوة ٢: الاقتران Pair — هذا iPhone'"),
     ("'Open Settings on this iPhone'",
      "'الخطوة ١ الإعداد: وصّل LocalDevVPN أو نفق WireGuard المحلي، ثم افتح الإعدادات Settings — أبقِ نافذة PiP ظاهرة ولا تغلق a-Shell'"),

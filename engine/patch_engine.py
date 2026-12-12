@@ -39,7 +39,7 @@ def replace_all(rel, old, new):
 # --- identity / self-update source -------------------------------------
 patch("siboot/__init__.py", 'REPOSITORY = "FrizzleM/siboot"',
       'REPOSITORY = "%s"' % ZENITH_REPO)
-patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.2"',
+patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.3"',
       required=False)
 for rel in ("build.py", "install.sh"):
     replace_all(rel, "FrizzleM/siboot", ZENITH_REPO)
@@ -156,14 +156,14 @@ for _rel in ("siboot/app.py", "siboot/web.py", "siboot/main.py",
 _brand("siboot/update.py", [
     ("os.replace(tmp, command_path())",
      "os.replace(tmp, command_path())\n"
-     "        try:\n"
-     "            _alias = os.path.join(os.path.dirname(command_path()), 'zenith')\n"
-     "            with open(command_path(), encoding='utf-8') as _f:\n"
-     "                _src = _f.read()\n"
-     "            with open(_alias, 'w', encoding='utf-8') as _f:\n"
-     "                _f.write(_src)\n"
-     "        except OSError:\n"
-     "            pass"),
+     "    try:\n"
+     "        _alias = os.path.join(os.path.dirname(command_path()), 'zenith')\n"
+     "        with open(command_path(), encoding='utf-8') as _f:\n"
+     "            _src = _f.read()\n"
+     "        with open(_alias, 'w', encoding='utf-8') as _f:\n"
+     "            _f.write(_src)\n"
+     "    except OSError:\n"
+     "        pass"),
 ])
 print("zenith branding done: Zenith Signer (com.redmod), ar RTL, default")
 
@@ -182,3 +182,11 @@ _text = _re.sub(r"(?m)^#.*$",
                 _text)
 _sh.write_text(_text, encoding="utf-8")
 print("branded install.sh comments")
+
+
+# Fail the build on any syntax/indentation error in the patched engine.
+import compileall as _compileall
+import sys as _sys
+if not _compileall.compile_dir(str(ROOT), quiet=1, force=True):
+    _sys.exit("compileall failed: patched engine has a syntax error")
+print("compileall OK: all engine python files compile")

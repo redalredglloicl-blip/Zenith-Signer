@@ -43,7 +43,7 @@ jobs:
           assert catalog.ALL[0] == catalog.ZENITH
           assert catalog.NAMES[catalog.ZENITH] == "Zenith Signer"
           assert catalog.BUNDLE_IDS[catalog.ZENITH] == "com.redmod"
-          assert catalog.recognize("com.redmod", False) == catalog.ZENITH
+          assert catalog.ASSETS[catalog.ZENITH] == "ZenithSigner-unsigned.ipa"
           page = open("siboot/web.html", encoding="utf-8").read()
           for needle in ("password", "Developer Mode", "Zenith Signer"):
               assert needle.lower() in page.lower(), needle

@@ -39,7 +39,7 @@ def replace_all(rel, old, new):
 # --- identity / self-update source -------------------------------------
 patch("siboot/__init__.py", 'REPOSITORY = "FrizzleM/siboot"',
       'REPOSITORY = "%s"' % ZENITH_REPO)
-patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.3"',
+patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.4"',
       required=False)
 for rel in ("build.py", "install.sh"):
     replace_all(rel, "FrizzleM/siboot", ZENITH_REPO)
@@ -190,3 +190,57 @@ import sys as _sys
 for _py in sorted(ROOT.rglob('*.py')):
     compile(_py.read_text(encoding='utf-8'), str(_py), 'exec')
 print("compileall OK: all engine python files compile")
+
+
+# --- Pairing reliability + functional Arabic steps -----------------------
+# Settings must show the same name the page tells the user to tap.
+_brand("siboot/pairing/flow.py", [
+    ('DISPLAY_NAME = "siboot"', 'DISPLAY_NAME = "Zenith Signer"'),
+    ("TRIES = 3", "TRIES = 5"),
+    # Clear stale pairing record before announcing: a leftover record
+    # from a failed attempt makes Settings reject the code
+    # (Wrong code / Connection invalidated). Keep a .bak copy.
+    ("ann = announcer.Announcer(state.home(), DISPLAY_NAME,",
+     "_stale = record_path()\n"
+     "    try:\n"
+     "        if os.path.exists(_stale):\n"
+     "            os.replace(_stale, _stale + '.bak')\n"
+     "    except OSError:\n"
+     "        pass\n"
+     "    ann = announcer.Announcer(state.home(), DISPLAY_NAME,"),
+])
+# Wrong-code status stays prefixed (page JS checks startsWith).
+_brand("siboot/app.py", [
+    ("Wrong code. New code in Picture in Picture.",
+     "Wrong code — رمز خاطئ: أدخل الرمز الجديد من PiP فقط، ولا تعيد القديم"),
+    ("Connection invalidated", "Connection invalidated — انقطع الاتصال: أبقِ PiP ظاهرة وLocalDevVPN/WireGuard متصلاً ثم أعد الاقتران"),
+])
+# Functional Arabic steps on the real controls (not a guide page):
+# 1 Setup (VPN/loopback card) 2 Pair (popup+PiP) 3 Account (Apple ID)
+# 4 Sign + 5 Install (install button/progress). Code stays LTR in RTL.
+_brand("siboot/web.html", [
+    (".bigcode{", ".bigcode{direction:ltr;unicode-bidi:isolate;"),
+    ("'Pair this iPhone'", "'الخطوة ٢: الاقتران Pair — هذا iPhone'"),
+    ("'Open Settings on this iPhone'",
+     "'الخطوة ١ الإعداد: وصّل LocalDevVPN أو نفق WireGuard المحلي، ثم افتح الإعدادات Settings — أبقِ نافذة PiP ظاهرة ولا تغلق a-Shell'"),
+    ("'General, then VPN & Device Management'",
+     "'عام General ثم VPN وإدارة الجهاز VPN & Device Management'"),
+    ("'Under Developer Mode, tap Pair with Zenith Signer'",
+     "'في وضع المطوّر Developer Mode اضغط Pair with Zenith Signer'"),
+    ("'Enter the code below'",
+     "'أدخل الرمز التالي كما يظهر من اليسار إلى اليمين — إذا ظهر Wrong code انتظر الرمز الجديد في PiP'"),
+    ("sectionTitle('Apple ID')", "sectionTitle('الخطوة ٣: الحساب Account — Apple ID')"),
+    ("'My apps'", "'تطبيقاتي'"),
+    ("'Tools'", "'الأدوات'"),
+    ("'About'", "'حول Zenith Signer'"),
+])
+print("pairing reliability + functional Arabic steps done")
+for _py in sorted(ROOT.rglob('*.py')):
+    compile(_py.read_text(encoding='utf-8'), str(_py), 'exec')
+print("compileall OK after pairing patch")
+
+_brand("install.sh", [
+    ('echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."',
+     'echo "Zenith Signer (com.redmod) — الخطوات: ١ الإعداد Setup ٢ الاقتران Pair ٣ الحساب Account ٤ التوقيع Sign ٥ التثبيت Install"\n    echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."'),
+])
+print("terminal Arabic steps done")

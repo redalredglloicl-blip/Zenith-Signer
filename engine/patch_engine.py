@@ -166,3 +166,19 @@ _brand("siboot/update.py", [
      "            pass"),
 ])
 print("zenith branding done: Zenith Signer (com.redmod), ar RTL, default")
+
+
+# install.sh header comments + remaining visible echoes.
+_sh = ROOT / "install.sh"
+_text = _sh.read_text(encoding="utf-8")
+_text = _text.replace('echo "siboot runs in a-Shell',
+                      'echo "Zenith Signer يعمل في a-Shell')
+_text = _re.sub(r"(?m)^#.*$",
+                lambda m: m.group(0).replace("'siboot update'", "'zenith update'")
+                .replace("siboot", "Zenith Signer")
+                .replace("BariStore", "Zenith Signer")
+                .replace("SideInstaller", "Zenith Signer")
+                .replace("FrizzleM", "Zenith Signer"),
+                _text)
+_sh.write_text(_text, encoding="utf-8")
+print("branded install.sh comments")

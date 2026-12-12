@@ -37,10 +37,10 @@ let url = pairingFileURL()
 guard FileManager.default.fileExists(atPath: url.path) else {
 throw EngineError.message("Pairing file missing. Import it or use wireless pairing.")
 }
-try SigningEngine.shared.startMinimuxer(pairingFile: url) { text in
+try AltSignMinimuxerEngine.shared.startMinimuxer(pairingFile: url) { text in
 self.engineLog(text)
 }
-loopbackReady = SigningEngine.shared.minimuxerReady()
+loopbackReady = AltSignMinimuxerEngine.shared.minimuxerReady()
 }
 func authenticatedSession() async throws -> ZenithSession {
 let email = account.email.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -55,7 +55,7 @@ Task { @MainActor in
 self?.message = "Enter the 6-digit Apple verification code below"
 }
 }
-let auth = try await SigningEngine.shared.authenticate(
+let auth = try await AltSignMinimuxerEngine.shared.authenticate(
 appleID: email, password: password, verification: { handler in
 VerificationBridge.shared.request(handler: handler)
 }, log: { text in self.engineLog(text) })
@@ -66,19 +66,19 @@ return auth
 }
 func prepareDeviceAndCertificate(auth: ZenithSession) async throws -> ALTCertificate {
 try startMinimuxerFromPairing()
-try await SigningEngine.shared.waitForMinimuxer { text in
+try await AltSignMinimuxerEngine.shared.waitForMinimuxer { text in
 self.engineLog(text)
 }
 loopbackReady = true
-let udid = try await SigningEngine.shared.deviceUDID { text in
+let udid = try await AltSignMinimuxerEngine.shared.deviceUDID { text in
 self.engineLog(text)
 }
 UserDefaults.standard.set(udid, forKey: "zenith.udid")
-_ = try await SigningEngine.shared.ensureDevice(udid: udid,
+_ = try await AltSignMinimuxerEngine.shared.ensureDevice(udid: udid,
 name: UIDevice.current.name, auth: auth) { text in
 self.engineLog(text)
 }
-return try await SigningEngine.shared.ensureCertificate(auth: auth) { text in
+return try await AltSignMinimuxerEngine.shared.ensureCertificate(auth: auth) { text in
 self.engineLog(text)
 }
 }
@@ -102,7 +102,7 @@ throw EngineError.message("Imported IPA file missing: " + app.fileName)
 }
 let reuse = UserDefaults.standard.string(forKey: "zenith.reuseBundleID") ?? ""
 let allowCreate = UserDefaults.standard.bool(forKey: "zenith.allowCreateAppID")
-let expiry = try await SigningEngine.shared.signAndInstall(
+let expiry = try await AltSignMinimuxerEngine.shared.signAndInstall(
 ipa: ipa, auth: auth, certificate: certificate,
 reuseBundleID: reuse, allowCreateAppID: allowCreate) { text in
 self.engineLog(text)
@@ -127,7 +127,7 @@ defer { self.isRefreshing = false }
 do {
 let auth = try await self.authenticatedSession()
 let certificate = try await self.prepareDeviceAndCertificate(auth: auth)
-let expiry = try await SigningEngine.shared.selfRefresh(
+let expiry = try await AltSignMinimuxerEngine.shared.selfRefresh(
 auth: auth, certificate: certificate) { text in
 self.engineLog(text)
 }
@@ -143,7 +143,7 @@ func wirelessPairReal() {
 message = "Wireless pairing started"
 Task { @MainActor in
 do {
-let url = try await SigningEngine.shared.wirelessPair(
+let url = try await AltSignMinimuxerEngine.shared.wirelessPair(
 pinHandler: { pin in
 Task { @MainActor in
 self.message = "Pairing PIN: " + pin
@@ -164,7 +164,7 @@ self.message = error.localizedDescription
 func checkLoopbackReal() {
 do {
 try startMinimuxerFromPairing()
-loopbackReady = SigningEngine.shared.minimuxerReady()
+loopbackReady = AltSignMinimuxerEngine.shared.minimuxerReady()
 message = loopbackReady ? "minimuxer ready" :
 "minimuxer started, enable LocalDevVPN and retry"
 } catch {

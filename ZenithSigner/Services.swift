@@ -267,7 +267,7 @@ final class AppStore: ObservableObject {
     @Published var loopbackUp: Bool? = nil
     @Published var statusMessage: String? = nil
 
-    private let engine: SigningEngine = RealPlaceholderSigningEngine()
+    private let engine: SigningEngine = AltSignMinimuxerEngine.shared
     private let defaults = UserDefaults.standard
 
     init() { load() }

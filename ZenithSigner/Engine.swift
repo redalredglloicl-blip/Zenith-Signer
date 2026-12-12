@@ -354,7 +354,7 @@ allowCreate: false, auth: auth, log: log)
 let profile = try await fetchProfile(appID: appID, auth: auth, log: log)
 let signer = ALTSigner(team: auth.team, certificate: certificate)
 try await signer.signApp(at: appCopy,
-provisioningProfiles: [ownID: profile])
+provisioningProfiles: [profile])
 let ipa = FileManager.default.temporaryDirectory
 .appendingPathComponent("ZenithSelf-" + UUID().uuidString + ".ipa")
 try FileManager.default.zipItem(at: payload, to: ipa,
@@ -393,7 +393,7 @@ pinHandler(pin)
 log("Wireless pairing PIN shown on device")
 }
 Minimuxer.shared.wirelessPair.start(outPath: pairingURL.path,
-resolveFileName: { _ in pairingURL.lastPathComponent }) { result in
+resolveFileName: { _, _ in pairingURL.lastPathComponent }) { result in
 if finished { return }
 finished = true
 switch result {

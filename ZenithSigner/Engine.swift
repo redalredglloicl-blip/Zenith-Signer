@@ -88,7 +88,7 @@ let anisette = try await fetchAnisetteData(log: log)
 log("Authenticating with Apple")
 let result: (ALTAccount, ALTAppleAPISession) = try await withCheckedThrowingContinuation { continuation in
 ALTAppleAPI.shared.authenticate(appleID: appleID, password: password,
-anisetteData: anisette, verificationHandler: { handler in
+anisetteData: anisette, xcodeVersion: "16.2", verificationHandler: { handler in
 verification(handler)
 }) { account, session, error in
 if let account = account, let session = session {
@@ -113,8 +113,7 @@ let devices: [ALTDevice] = try await withCheckedThrowingContinuation { c in ALTA
 
 func ensureCertificate(auth: ZenithSession,
 log: EngineLog) async throws -> ALTCertificate {
-let existing = try await ALTAppleAPI.shared.fetchCertificates(team: auth.team,
-session: auth.session, types: [.iosDevelopment])
+let existing: [ALTCertificate] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchCertificates(for: auth.team, session: auth.session, types: .iosDevelopment) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }
 if let serialData = CertKeychain.load(account: "zenith.cert.serial"),
 let serial = String(data: serialData, encoding: .utf8),
 let privateKey = CertKeychain.load(account: "zenith.cert.privateKey"),
@@ -189,7 +188,7 @@ try FileManager.default.createDirectory(at: mount,
 withIntermediateDirectories: true)
 Task { await Minimuxer.shared.network.start() }
 try Minimuxer.shared.core.start(pairingFile: contents,
-mountPath: mount.path, preferred: true)
+mountPath: mount, preferred: true)
 minimuxerStarted = true
 log("minimuxer started (loopback)")
 }
@@ -204,7 +203,7 @@ case .failure: return false
 
 func waitForMinimuxer(log: EngineLog) async throws {
 for _ in 0..<30 {
-if minimuxerReady() { log("minimuxer ready"); return }
+if await minimuxerReady() { log("minimuxer ready"); return }
 try await Task.sleep(nanoseconds: 1_000_000_000)
 }
 throw EngineError.message("minimuxer not ready. Enable LocalDevVPN, " +
@@ -298,7 +297,7 @@ if let extensions = try? FileManager.default.contentsOfDirectory(
 at: plugins, includingPropertiesForKeys: nil) {
 for ext in extensions where ext.pathExtension == "appex" {
 if let extApp = ALTApplication(fileURL: ext),
-let extID = extApp.bundleIdentifier {
+let extID = extApp.bundleIdentifier; if true {
 let extAppID = try await resolveAppID(targetBundleID: extID,
 appName: appName + " Extension", reuseBundleID: "",
 allowCreate: allowCreateAppID, auth: auth, log: log)
@@ -309,7 +308,7 @@ auth: auth, log: log)
 }
 log("Signing Mach-O binaries with AltSign")
 let signer = ALTSigner(team: auth.team, certificate: certificate)
-_ = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in _ = signer.signApp(at: app, provisioningProfiles: profiles) { ok,e in if let e { c.resume(throwing:e) } else { c.resume(returning:ok) } } }
+_ = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in _ = signer.signApp(at: app, provisioningProfiles: Array(profiles.values)) { ok,e in if let e { c.resume(throwing:e) } else { c.resume(returning:ok) } } }
 let signedIPA = try zipApp(app, log: log)
 try await waitForMinimuxer(log: log)
 log("Installing via minimuxer loopback")

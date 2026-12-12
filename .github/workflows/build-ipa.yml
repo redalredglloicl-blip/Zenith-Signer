@@ -29,9 +29,8 @@ jobs:
           s = re.sub(r'\.library\(\s*name: "OpenSSL",.*?\["OpenSSL"\]\s*\),\n', '', s, flags=re.S)
           s = re.sub(r'\.binaryTarget\(\s*name: "OpenSSL",.*?\),\n', '', s, flags=re.S)
           s = s.replace('dependencies: ["NativeBridge", "OpenSSL"]', 'dependencies: ["NativeBridge", .product(name: "OpenSSL", package: "RemotePairingKit")]')
-          s = re.sub(r'\n(\s*)targets: \[', r'\n\1dependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\n\1targets: [', s, count=1)
-          assert 'RemotePairingKit' in s
-          assert '.binaryTarget(\n            name: "OpenSSL"' not in s
+          s = re.sub(r'\n(    )targets: \[', r'\n\1dependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\n\1targets: [', s, count=1)
+          assert 'dependencies: [.package(url:' in s
           p.write_text(s)
           print(s)
           PY

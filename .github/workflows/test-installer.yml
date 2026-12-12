@@ -29,7 +29,7 @@ jobs:
           sh -n scripts/install.sh
           diff scripts/install.sh docs/install.sh
           diff scripts/install.sh ashell/install.sh
-          grep -q '^VERSION=2.3.0-zenith.2$' scripts/install.sh
+          grep -q '^VERSION=2.3.0-zenith.3$' scripts/install.sh
           want=$(sed -n 's/^SHA256=\([0-9a-f]*\)$/\1/p' scripts/install.sh)
           got=$(sha256sum ashell/bin/siboot.zip | cut -d' ' -f1)
           echo "pinned: $want"
@@ -54,5 +54,5 @@ jobs:
           assert "Zenith Signer" in page
           assert "password" in page
           assert "Developer Mode" in page; assert 'lang="ar" dir="rtl"' in page; assert "com.redmod" in page; assert "Frizzle" not in page; assert "SideInstaller, from" not in page; assert "ALL = (ZENITH, CUSTOM)" in catalog
-          print("PASS: engine zip carries Zenith catalog and local installer page")
+          [compile(z.read(n), n, 'exec') for n in names if n.endswith('.py')]; print('PASS: compileall zip python + Zenith catalog/page')
           PY

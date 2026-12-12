@@ -47,7 +47,7 @@ for rel in ("build.py", "install.sh"):
 # --- catalog: Zenith Signer as a first-class, default app --------------
 c = "siboot/catalog.py"
 patch(c, "SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM = (",
-      "ZENITH, SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM = (\n    \"zenith\", \"sideinstaller\",")
+      "ZENITH, SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM = (\n    \"zenith\",")
 patch(c, "ALL = (SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM)",
       "ALL = (ZENITH, SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM)")
 patch(c, "NAMES = {SIDEINSTALLER:", 'NAMES = {ZENITH: "Zenith Signer", SIDEINSTALLER:')

@@ -71,7 +71,7 @@ patch("siboot/handoff.py", "if build == catalog.SIDEINSTALLER:",
       "if build in (catalog.SIDEINSTALLER, catalog.ZENITH):")
 
 # --- page branding (best effort; flow text stays upstream-tested) -------
-replace_all("siboot/web.html", "<title>SideInstaller</title>",
+replace_all("siboot/web.html", "<title>siboot</title>",
             "<title>Zenith Signer</title>")
 
 print("engine patched for Zenith Signer")

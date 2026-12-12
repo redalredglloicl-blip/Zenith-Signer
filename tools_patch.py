@@ -1,0 +1,22 @@
+import pathlib, re
+p=pathlib.Path('ZenithSigner/Engine.swift'); s=p.read_text()
+def sub(pat,repl,flags=0):
+    global s
+    s,n=re.subn(pat,repl,s,flags=flags); print(pat[:60],n)
+sub(r'anisetteData: anisette, verificationHandler:','anisetteData: anisette, xcodeVersion: "16.2", verificationHandler:')
+sub(r'let (\w+) = try await ALTAppleAPI\.shared\.fetchCertificates\(team: auth\.team,\s*session: auth\.session, types: \[\.iosDevelopment\]\)',r'let \1: [ALTCertificate] = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchCertificates(for: auth.team, session: auth.session, types: .iosDevelopment) { v,e in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }')
+sub(r'let (\w+) = try await ALTAppleAPI\.shared\.addCertificate\(machineName: "Zenith Signer",\s*team: auth\.team, session: auth\.session\)',r'let \1: ALTCertificate = try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.addCertificate(for: auth.team, session: auth.session, machineName: "Zenith Signer") { v,e in if let e { c.resume(throwing:e) } else if let v { c.resume(returning:v) } else { c.resume(throwing:EngineError.message("addCertificate")) } } }')
+sub(r'return try await ALTAppleAPI\.shared\.fetchAppIDs\(team: auth\.team, session: auth\.session\)','return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.fetchAppIDs(for: auth.team, session: auth.session) { (v: [ALTAppID]?, e: Error?) in if let e { c.resume(throwing:e) } else { c.resume(returning:v ?? []) } } }')
+sub(r'return try await ALTAppleAPI\.shared\.addAppID\(\s*name: ([^,]+), bundleIdentifier: ([^,]+), team: auth\.team, session: auth\.session\)',r'return try await withCheckedThrowingContinuation { c in ALTAppleAPI.shared.addAppID(name: \1, bundleIdentifier: \2, team: auth.team, session: auth.session) { v,e in if let e { c.resume(throwing:e) } else if let v { c.resume(returning:v) } else { c.resume(throwing:EngineError.message("addAppID")) } } }')
+sub(r'mountPath: mount\.path, preferred: true','mountPath: mount, preferred: true')
+sub(r'if minimuxerReady\(\)','if await minimuxerReady()')
+sub(r'let extID = extApp\.bundleIdentifier \{','let extID = extApp.bundleIdentifier; if true {')
+sub(r'provisioningProfiles: profiles\)','provisioningProfiles: Array(profiles.values))')
+sub(r'try await signer\.signApp\(at: app\.fileURL, provisioningProfiles: \[profile\]\)','_ = try await withCheckedThrowingContinuation { (c: CheckedContinuation<Bool, Error>) in _ = signer.signApp(at: app.fileURL, provisioningProfiles: [profile]) { ok,e in if let e { c.resume(throwing:e) } else { c.resume(returning:ok) } } }')
+p.write_text(s)
+q=pathlib.Path('ZenithSigner/RealEngineStore.swift'); t=q.read_text()
+t=t.replace('isBusy = true; defer { isBusy = false }','')
+t=t.replace('engine.refresh','AltSignMinimuxerEngine.shared.refresh')
+t=t.replace('saveApps()','save()')
+q.write_text(t)
+print('done')

@@ -26,13 +26,18 @@ jobs:
           import pathlib, re
           p = pathlib.Path('Dependencies/AltSign/Package.swift')
           s = p.read_text()
-          s = re.sub(r'\.library\(\s*name: "OpenSSL",.*?\["OpenSSL"\]\s*\),\n', '', s, flags=re.S)
-          s = re.sub(r'\.binaryTarget\(\s*name: "OpenSSL",.*?\),\n', '', s, flags=re.S)
+          s = re.sub(r'\.library\(\s*name: "OpenSSL",.*?\["OpenSSL"\]\s*\),?\n', '', s, flags=re.S)
+          s = re.sub(r'\.binaryTarget\(\s*name: "OpenSSL",.*?\),?\n', '', s, flags=re.S)
           s = s.replace('dependencies: ["NativeBridge", "OpenSSL"]', 'dependencies: ["NativeBridge", .product(name: "OpenSSL", package: "RemotePairingKit")]')
           s = re.sub(r'\n(    )targets: \[', r'\n\1dependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\n\1targets: [', s, count=1)
           assert 'dependencies: [.package(url:' in s
+          assert '.library(\n            name: "OpenSSL"' not in s, s
           p.write_text(s)
           print(s)
+          q = pathlib.Path('Dependencies/minimuxer/Package.swift')
+          t = q.read_text().replace('"EMProxy"', '"Minimuxer"')
+          q.write_text(t)
+          print(t)
           PY
       - name: Install XcodeGen
         run: brew install xcodegen

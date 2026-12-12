@@ -46,17 +46,17 @@ for rel in ("build.py", "install.sh"):
 
 # --- catalog: Zenith Signer as a first-class, default app --------------
 c = "siboot/catalog.py"
-patch(c, 'SIDEINSTALLER = "sideinstaller"',
-      'ZENITH = "zenith"\nSIDEINSTALLER = "sideinstaller"')
-patch(c, "ALL = (SIDEINSTALLER,", "ALL = (ZENITH, SIDEINSTALLER,")
-patch(c, "NAMES = {", 'NAMES = {\n    ZENITH: "Zenith Signer",')
-patch(c, "REPOS = {", 'REPOS = {\n    ZENITH: "%s",' % ZENITH_REPO)
-patch(c, "ASSETS = {", 'ASSETS = {\n    ZENITH: "ZenithSigner-unsigned.ipa",')
-patch(c, "BUNDLE_IDS = {", 'BUNDLE_IDS = {\n    ZENITH: "com.redmod",')
-patch(c, "URL_SCHEMES = {", "URL_SCHEMES = {\n    ZENITH: None,")
-patch(c, "STEMS = {", 'STEMS = {\n    ZENITH: ("zenithsigner", "zenith"),')
-patch(c, 'if "sideinstaller" in name:',
-      'if "zenith" in name:\n        return ZENITH\n    if "sideinstaller" in name:')
+patch(c, "(SIDEINSTALLER, SIDESTORE, LIVECOUNTER, CUSTOM) = (",
+      "(ZENITH, SIDEINSTALLER, SIDESTORE, LIVECOUNTER, CUSTOM) = (\n    \"zenith\",")
+patch(c, "ALL = (SIDEINSTALLER, SIDESTORE, LIVECOUNTER, CUSTOM)",
+      "ALL = (ZENITH, SIDEINSTALLER, SIDESTORE, LIVECOUNTER, CUSTOM)")
+patch(c, "NAMES = {SIDEINSTALLER:", 'NAMES = {ZENITH: "Zenith Signer", SIDEINSTALLER:')
+patch(c, "REPOS = {SIDEINSTALLER:", 'REPOS = {ZENITH: "%s", SIDEINSTALLER:' % ZENITH_REPO)
+patch(c, "ASSETS = {SIDEINSTALLER:",
+      'ASSETS = {ZENITH: "ZenithSigner-unsigned.ipa", SIDEINSTALLER:')
+patch(c, "BUNDLE_IDS = {SIDEINSTALLER:", 'BUNDLE_IDS = {ZENITH: "com.redmod", SIDEINSTALLER:')
+patch(c, "URL_SCHEMES = {SIDEINSTALLER:", "URL_SCHEMES = {ZENITH: None, SIDEINSTALLER:")
+patch(c, "STEMS = {SIDEINSTALLER:", 'STEMS = {ZENITH: "ZenithSigner", SIDEINSTALLER:')
 
 # --- default selection --------------------------------------------------
 for rel in ("siboot/app.py", "siboot/web.py"):

@@ -297,7 +297,7 @@ if let extensions = try? FileManager.default.contentsOfDirectory(
 at: plugins, includingPropertiesForKeys: nil) {
 for ext in extensions where ext.pathExtension == "appex" {
 if let extApp = ALTApplication(fileURL: ext),
-let extID = extApp.bundleIdentifier; if true {
+let extID = extApp.bundleIdentifier, true {
 let extAppID = try await resolveAppID(targetBundleID: extID,
 appName: appName + " Extension", reuseBundleID: "",
 allowCreate: allowCreateAppID, auth: auth, log: log)

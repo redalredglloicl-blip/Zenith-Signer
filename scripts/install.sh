@@ -43,12 +43,83 @@ finally:
 PY
 echo "[4/4] فتح المثبّت: Setup ← Pair ← Account ← Sign ← Install"
 if command -v python3 >/dev/null 2>&1; then
-  (cd "$BASE" && python3 -m http.server 8765 >/dev/null 2>&1 &)
-  sleep 1
-  echo "  http://127.0.0.1:8765/installer.html"
-  if command -v open >/dev/null 2>&1; then
-    open "http://127.0.0.1:8765/installer.html" || true
-  fi
+  # a-Shell: `open` opens FILES in other apps, it does not open URLs.
+  # The URL command is `openurl`, and `internalbrowser` opens the URL in
+  # a-Shell's own browser window, so this terminal (and the local server
+  # below) keeps running instead of being suspended in the background.
+  # Serve + open from ONE foreground python3 process: a backgrounded
+  # `python3 -m http.server ... &` never reliably returns in a-Shell, so
+  # the old script hung at [4/4] before it could open anything.
+  python3 -u - "$BASE" <<'PY'
+import functools
+import http.server
+import os
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+
+base = sys.argv[1]
+
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+server = None
+for port in range(8765, 8786):
+    try:
+        server = http.server.ThreadingHTTPServer(
+            ("127.0.0.1", port), functools.partial(Handler, directory=base))
+        break
+    except OSError:
+        continue
+if server is None:
+    print("تعذّر بدء الخادم المحلي على أي منفذ 8765-8785.")
+    sys.exit(1)
+
+url = "http://127.0.0.1:%d/installer.html" % server.server_address[1]
+threading.Thread(target=server.serve_forever, daemon=True).start()
+
+# Do not open the browser before the server actually answers.
+for _ in range(40):
+    try:
+        with urllib.request.urlopen(url, timeout=2) as response:
+            if response.status == 200:
+                break
+    except Exception:
+        time.sleep(0.25)
+
+print("  " + url, flush=True)
+opened = False
+attempts = [
+    (["internalbrowser", url], None),
+    (["openurl", url], dict(os.environ, BROWSER="internalbrowser")),
+    (["openurl", url], None),
+]
+for command, env in attempts:
+    try:
+        if subprocess.run(command, env=env, timeout=15).returncode == 0:
+            opened = True
+            break
+    except Exception:
+        continue
+if opened:
+    print("✓ فُتحت صفحة المثبّت في متصفح a-Shell.", flush=True)
+else:
+    print("افتح هذا الرابط يدوياً في متصفح a-Shell: " + url, flush=True)
+print("أبقِ a-Shell مفتوحاً حتى ينتهي التثبيت، ثم اضغط Ctrl-C لإيقاف الخادم.", flush=True)
+try:
+    while True:
+        time.sleep(1)
+except KeyboardInterrupt:
+    pass
+finally:
+    server.shutdown()
+    server.server_close()
+PY
 else
   echo "  افتح الملف: $PAGE"
 fi

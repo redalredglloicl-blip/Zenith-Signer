@@ -1,57 +1,100 @@
 #!/bin/sh
-# Zenith Signer (com.redmod) installer v3 - first-install flow for a-Shell.
-# Downloads the unsigned IPA, then opens the installer page:
-#   Setup -> Pair -> Account -> Sign -> Install
-# It never asks for your Apple password. Sign-in happens only inside
-# the Zenith Signer app on your device.
-# Usage: curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/scripts/install.sh?v=3 | sh
-set -eu
-IPA_URL="${1:-${ZENITH_IPA_URL:-https://github.com/redalredglloicl-blip/Zenith-Signer/releases/latest/download/ZenithSigner-unsigned.ipa}}"
-PAGE_URL="https://redalredglloicl-blip.github.io/Zenith-Signer/installer.html"
-INSTALLER_URL="https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/docs/installer.html"
-BASE="${HOME}/Documents/ZenithSigner"
-mkdir -p "$BASE"
-IPA="$BASE/ZenithSigner-unsigned.ipa"
-PAGE="$BASE/installer.html"
-PAIRING="$BASE/pairing.mobiledevicepairing"
-echo ""
-echo "  Zenith Signer - com.redmod (installer v3)"
-echo "  موقّع IPA على الجهاز · بدون تحديث إجباري أبداً"
-echo ""
-echo "[1/4] جارٍ تنزيل ZenithSigner-unsigned.ipa ..."
-curl -fL --progress-bar "$IPA_URL" -o "$IPA"
-echo "✓ اكتمل التنزيل: $IPA"
-if [ -f "$PAIRING" ]; then
-  echo "✓ ملف الاقتران محفوظ مسبقاً: $PAIRING"
-else
-  echo "• ملف الاقتران غير موجود بعد — ستختاره وتحفظه في خطوة Pair:"
-  echo "  $PAIRING"
+# siboot for a-Shell or a-Shell mini (App Store). Paste into either and press Return:
+#   curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/ashell/install.sh | sh
+# It installs siboot and opens it. BRANCH below is where it downloads from.
+#
+# Puts siboot (ashell/bin/siboot.zip, checked against SHA256 below) in
+# Documents/.siboot/app and the siboot command in Documents/bin, where
+# a-Shell looks for commands. Run it again to update; `siboot update` and
+# About › Check for updates do the same from siboot.
+#
+# a-Shell's sh without -c is dash, so a piped script runs as it is. No exit
+# (it could close a-Shell's window), no cd (the terminal would stay where it
+# went), no python3 -c (a-Shell joins and splits a command's arguments
+# again). siboot is started on the last line, once dash has read the whole
+# script: its input is this pipe's end then (or the terminal), and it needs
+# none (its page does everything). Where raw.githubusercontent.com is blocked,
+# the same file comes from jsDelivr; every copy is checked against SHA256 by
+# the Python below, before anything in it runs. SIBOOT_NO_START=1 installs
+# without starting it.
+#
+# a-Shell and a-Shell mini name themselves in TERM_PROGRAM, as siboot reads it
+# (siboot/ashell.py). Pasted anywhere else (Open Minis, a computer), the line
+# installs nothing and says where siboot runs (as BariStore 1.3.0's does).
+SHA256=6243328671b455b53843cffbaea1e66cd1635ec28f4db2cc53b8678691ecb47a
+VERSION=2.3.0-zenith.1
+BRANCH=main
+FILE=ashell/bin/siboot.zip
+BASES="${SIBOOT_BASE:-https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/$BRANCH https://cdn.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://fastly.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH https://gcore.jsdelivr.net/gh/redalredglloicl-blip/Zenith-Signer@$BRANCH}"
+
+DOCS="$HOME/Documents"
+WORK="$DOCS/.siboot/install"
+ok=1
+installed=0
+if [ "$TERM_PROGRAM" != "a-Shell" ]; then
+  echo "siboot runs in a-Shell or a-Shell mini, free on the"
+  echo "App Store. Open one of them and paste this line there:"
+  echo "  curl -fsSL https://raw.githubusercontent.com/redalredglloicl-blip/Zenith-Signer/main/ashell/install.sh | sh"
+  ok=0
 fi
-echo "[2/4] جارٍ تجهيز صفحة المثبّت ..."
-curl -fsSL "$INSTALLER_URL" -o "$PAGE" || echo "تعذّر تنزيل نسخة الصفحة المحلية، لا مشكلة."
-echo "✓ نسخة الصفحة المحلية: $PAGE"
-echo "[3/4] فحص اتصال LocalDevVPN (اختياري) ..."
-python3 - <<'PY' || true
-import socket
-s = socket.socket(); s.settimeout(3)
-try:
-    s.connect(("10.7.0.1", 62078)); print("✓ LocalDevVPN متصل (10.7.0.1:62078)")
-except Exception:
-    print("• LocalDevVPN غير متصل بعد — فعّله قبل التوقيع/التثبيت/التجديد.")
-finally:
-    s.close()
-PY
-echo "[4/4] فتح صفحة المثبّت الآن (v3) ..."
-echo "  $PAGE_URL"
-echo "إذا لم تُفتح الصفحة تلقائياً، انسخ الرابط أعلاه وافتحه في متصفح a-Shell."
-# v3 approach: no local HTTP server, no background job, no python
-# subprocess/threading - all of those hung at [4/4] on device.
-# The installer page is a static guide with no local manifest/IPA link,
-# so open the hosted copy of the same docs/installer.html directly with
-# a-Shell's own browser command. `open` opens files, not URLs;
-# `internalbrowser` opens a URL in a-Shell's browser window and
-# `openurl` is the fallback (Safari). The script then exits cleanly
-# instead of leaving a server running in the terminal.
-internalbrowser "$PAGE_URL" || openurl "$PAGE_URL" || true
-echo "✓ انتهى السكربت. تابع الخطوات في صفحة المثبّت: Setup ← Pair ← Account ← Sign ← Install"
-echo "تذكير: كلمة مرور Apple تُدخل فقط داخل تطبيق Zenith Signer على جهازك."
+if [ "$ok" = 1 ]; then
+  rm -rf "$WORK"
+  if ! mkdir -p "$WORK" "$DOCS/bin" 2>/dev/null; then
+    echo "siboot can't write in $DOCS."
+    ok=0
+  fi
+fi
+if [ "$ok" = 1 ]; then
+  # check.py: the SHA-256 checked, then the build put in place (siboot's
+  # modules an earlier run left loaded in a-Shell's Python let go first).
+  # Written with dash's own printf: a heredoc fed to cat, an a-Shell
+  # command, read the terminal instead, and the line hung (2026-12-01).
+  printf '%s\n' \
+    'import hashlib' \
+    'import sys' \
+    '' \
+    'path, want, done, base = sys.argv[1:5]' \
+    'host = base.split("://")[-1].split("/")[0]' \
+    'try:' \
+    '    with open(path, "rb") as f:' \
+    '        data = f.read()' \
+    'except OSError:' \
+    '    data = b""' \
+    'if not data:' \
+    '    print("No answer from %s; trying the next." % host)' \
+    'elif hashlib.sha256(data).hexdigest() != want:' \
+    '    print("The copy from %s is not the build this install line carries." % host)' \
+    'else:' \
+    '    for name in [m for m in sys.modules if m == "siboot" or m.startswith("siboot.")]:' \
+    '        del sys.modules[name]' \
+    '    sys.path.insert(0, path)' \
+    '    from siboot import update' \
+    '    version = update.place(path, want)' \
+    '    with open(done, "w") as f:' \
+    '        f.write(version)' \
+    '    print("siboot %s is installed." % version)' \
+    > "$WORK/check.py"
+  echo "Downloading siboot $VERSION..."
+  # Each copy is checked, and the next host tried, by what check.py leaves
+  # (the done file), not by exit statuses.
+  for base in $BASES; do
+    if [ ! -f "$WORK/done" ]; then
+      rm -f "$WORK/siboot.zip"
+      curl -fsSL --connect-timeout 20 -o "$WORK/siboot.zip" "$base/$FILE"
+      python3 "$WORK/check.py" "$WORK/siboot.zip" "$SHA256" "$WORK/done" "$base"
+    fi
+  done
+  if [ -f "$WORK/done" ]; then
+    installed=1
+    echo "Next time, just type siboot."
+    echo ""
+  else
+    echo "Couldn't download siboot. Check the internet"
+    echo "connection, wait a few minutes after an"
+    echo "update, and paste the line again."
+  fi
+  rm -rf "$WORK"
+fi
+if [ "$installed" = 1 ] && [ -z "$SIBOOT_NO_START" ]; then
+  python3 "$DOCS/bin/siboot"
+fi

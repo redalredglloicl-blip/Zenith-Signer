@@ -1,16 +1,16 @@
 name: Test installer script
 
-# Regression test for the [4/4] hang (installer v3): install.sh must
-# print its v3 marker, open the hosted installer page via a-Shell's
-# `internalbrowser` command (not `open`, which opens files), and exit
-# cleanly - no local server, no background job. docs/install.sh is the
-# GitHub Pages copy users actually download (raw.githubusercontent.com
-# served a stale cached script), so the two copies must stay identical.
+# Local engine installer (v4): install.sh downloads the pinned engine zip,
+# verifies its SHA-256, and starts the on-device installer page in a-Shell.
+# The hosted page never takes the Apple password; pairing code, Apple ID,
+# password and 2FA all happen on the local 127.0.0.1 page.
 on:
   push:
     paths:
       - "scripts/install.sh"
       - "docs/install.sh"
+      - "ashell/install.sh"
+      - "ashell/bin/siboot.zip"
       - ".github/workflows/test-installer.yml"
   workflow_dispatch:
 
@@ -23,37 +23,36 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Syntax check and Pages copy in sync
-        run: |
-          sh -n scripts/install.sh
-          diff scripts/install.sh docs/install.sh
-      - name: Run installer with stubbed a-Shell browser
+      - name: Syntax, copies in sync, pinned hash matches zip
         run: |
           set -eu
-          work="$(mktemp -d)"
-          mkdir -p "$work/bin" "$work/home"
-          cat > "$work/bin/curl" <<'EOF'
-          #!/bin/sh
-          out=""
-          while [ $# -gt 0 ]; do
-            case "$1" in
-              -o) out="$2"; shift 2 ;;
-              *) shift ;;
-            esac
-          done
-          printf 'dummy' > "$out"
-          EOF
-          cat > "$work/bin/internalbrowser" <<EOF
-          #!/bin/sh
-          echo "\$1" > "$work/opened-url.txt"
-          EOF
-          chmod +x "$work/bin/curl" "$work/bin/internalbrowser"
-          HOME="$work/home" PATH="$work/bin:$PATH" timeout 30 sh scripts/install.sh > "$work/install.log" 2>&1
-          cat "$work/install.log"
-          grep -q "installer v3" "$work/install.log"
-          grep -q "\[4/4\]" "$work/install.log"
-          test -f "$work/opened-url.txt"
-          url="$(cat "$work/opened-url.txt")"
-          echo "internalbrowser opened: $url"
-          test "$url" = "https://redalredglloicl-blip.github.io/Zenith-Signer/installer.html"
-          echo "PASS: v3 opened the installer page and exited cleanly"
+          sh -n scripts/install.sh
+          diff scripts/install.sh docs/install.sh
+          diff scripts/install.sh ashell/install.sh
+          grep -q 'VERSION="2.3.0-zenith.1"' scripts/install.sh
+          want=$(sed -n 's/^SHA256="\([0-9a-f]*\)"/\1/p' scripts/install.sh)
+          got=$(sha256sum ashell/bin/siboot.zip | cut -d' ' -f1)
+          echo "pinned: $want"
+          echo "actual: $got"
+          test "$want" = "$got"
+      - name: Engine zip contains Zenith catalog and local page
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          z = zipfile.ZipFile("ashell/bin/siboot.zip")
+          names = z.namelist()
+          print(len(names), "entries")
+          def read(suffix):
+              hits = [n for n in names if n.endswith(suffix)]
+              assert hits, suffix
+              return z.read(hits[0]).decode("utf-8", "replace")
+          catalog = read("siboot/catalog.py")
+          assert "Zenith Signer" in catalog
+          assert "ZenithSigner-unsigned.ipa" in catalog
+          assert "com.redmod" in catalog
+          page = read("siboot/web.html")
+          assert "Zenith Signer" in page
+          assert "password" in page
+          assert "Developer Mode" in page
+          print("PASS: engine zip carries Zenith catalog and local installer page")
+          PY

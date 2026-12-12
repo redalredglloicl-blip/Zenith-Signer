@@ -26,10 +26,12 @@ jobs:
           import pathlib, re
           p = pathlib.Path('Dependencies/AltSign/Package.swift')
           s = p.read_text()
-          s = re.sub(r'\.library\(\s*name: "OpenSSL",\s*targets: \["OpenSSL"\]\s*\),\n', '', s)
+          s = re.sub(r'\.library\(\s*name: "OpenSSL",.*?\["OpenSSL"\]\s*\),\n', '', s, flags=re.S)
           s = re.sub(r'\.binaryTarget\(\s*name: "OpenSSL",.*?\),\n', '', s, flags=re.S)
           s = s.replace('dependencies: ["NativeBridge", "OpenSSL"]', 'dependencies: ["NativeBridge", .product(name: "OpenSSL", package: "RemotePairingKit")]')
-          s = s.replace('\ntargets: [', '\ndependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\ntargets: [', 1)
+          s = re.sub(r'\n(\s*)targets: \[', r'\n\1dependencies: [.package(url: "https://github.com/mahee96/RemotePairingKit", branch: "main")],\n\1targets: [', s, count=1)
+          assert 'RemotePairingKit' in s
+          assert '.binaryTarget(\n            name: "OpenSSL"' not in s
           p.write_text(s)
           print(s)
           PY
@@ -45,8 +47,7 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            build
+            CODE_SIGNING_REQUIRED=NO
       - name: Package unsigned IPA
         run: |
           APP=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -n 1)
@@ -63,11 +64,14 @@ jobs:
           path: |
             ZenithSigner-unsigned.ipa
             ZenithSigner-unsigned.ipa.sha256
-      - name: Publish release with download link
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          TAG="v1.1.0-build.${{ github.run_number }}"
-          gh release create "$TAG" ZenithSigner-unsigned.ipa ZenithSigner-unsigned.ipa.sha256 \
-            --title "Zenith Signer $TAG (unsigned IPA)" \
-            --notes "Unsigned IPA (com.redmod). Sign it on-device with your own Apple Account. No forced update, ever."
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.1.0-build.${{ github.run_number }}
+          name: Zenith Signer 1.1.0 (build ${{ github.run_number }})
+          body: |
+            Zenith Signer unsigned IPA, bundle ID com.redmod.
+            Install page: https://redalredglloicl-blip.github.io/Zenith-Signer/
+          files: |
+            ZenithSigner-unsigned.ipa
+            ZenithSigner-unsigned.ipa.sha256

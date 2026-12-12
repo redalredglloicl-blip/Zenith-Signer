@@ -39,7 +39,7 @@ def replace_all(rel, old, new):
 # --- identity / self-update source -------------------------------------
 patch("siboot/__init__.py", 'REPOSITORY = "FrizzleM/siboot"',
       'REPOSITORY = "%s"' % ZENITH_REPO)
-patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.1"',
+patch("siboot/__init__.py", 'VERSION = "2.3.0"', 'VERSION = "2.3.0-zenith.2"',
       required=False)
 for rel in ("build.py", "install.sh"):
     replace_all(rel, "FrizzleM/siboot", ZENITH_REPO)
@@ -49,7 +49,7 @@ c = "siboot/catalog.py"
 patch(c, "SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM = (",
       "ZENITH, SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM = (\n    \"zenith\",")
 patch(c, "ALL = (SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM)",
-      "ALL = (ZENITH, SIDEINSTALLER, SIDESTORE, LIVECONTAINER, MADEIRA, ALTSTORE, CUSTOM)")
+      "ALL = (ZENITH, CUSTOM)  # Zenith Signer (com.redmod) is the only offered app; CUSTOM = own IPA")
 patch(c, "NAMES = {SIDEINSTALLER:", 'NAMES = {ZENITH: "Zenith Signer", SIDEINSTALLER:')
 patch(c, "REPOS = {SIDEINSTALLER:", 'REPOS = {ZENITH: "%s", SIDEINSTALLER:' % ZENITH_REPO)
 patch(c, "ASSETS = {SIDEINSTALLER:",
@@ -75,3 +75,94 @@ replace_all("siboot/web.html", "<title>siboot</title>",
             "<title>Zenith Signer</title>")
 
 print("engine patched for Zenith Signer")
+
+
+# --- Zenith branding: Arabic RTL, no siboot/SideInstaller/Frizzle shown --
+# Internal package name, paths and env vars stay untouched; only
+# user-visible strings are rebranded. A `zenith` command alias is added
+# next to the internal launcher so users never type the upstream name.
+import re as _re
+
+def _brand(rel, pairs):
+    path = ROOT / rel
+    if not path.exists():
+        return
+    text = path.read_text(encoding="utf-8")
+    for old, new in pairs:
+        text = text.replace(old, new)
+    path.write_text(text, encoding="utf-8")
+    print("branded", rel)
+
+# Local installer page: Arabic RTL + Zenith identity everywhere visible.
+_page = ROOT / "siboot/web.html"
+_html = _page.read_text(encoding="utf-8")
+_html = _html.replace('<html lang="en">', '<html lang="ar" dir="rtl">')
+_html = _html.replace("<title>Zenith Signer</title>",
+                      "<title>Zenith Signer — com.redmod</title>")
+_html = _html.replace(
+    "brand('SibootLogo','siboot',null,'SideInstaller, from a terminal')",
+    "brand('SibootLogo','Zenith Signer',null,"
+    "'Zenith Signer (com.redmod) — المثبّت المحلي على الجهاز')")
+_html = _html.replace("Type siboot in a-Shell", "اكتب zenith في a-Shell")
+_html = _html.replace("type siboot", "اكتب zenith")
+# Standalone visible words only (identifiers like SibootLogo,
+# SideInstallerLogo, by_siboot and asset paths are left alone).
+_html = _re.sub(r"(?<![A-Za-z0-9_/.-])siboot(?![A-Za-z0-9_.-])",
+                "Zenith Signer", _html)
+_html = _re.sub(r"(?<![A-Za-z0-9_/.-])SideInstaller(?![A-Za-z0-9_.-])",
+                "Zenith Signer", _html)
+_html = _html.replace("FrizzleM", "Zenith Signer")
+_html = _html.replace("Frizzle", "Zenith Signer")
+_page.write_text(_html, encoding="utf-8")
+print("branded siboot/web.html (ar RTL)")
+
+# Terminal / install-line strings.
+_brand("install.sh", [
+    ('echo "Downloading siboot $VERSION..."',
+     'echo "جارٍ تنزيل Zenith Signer (com.redmod) $VERSION..."'),
+    ('"siboot %s is installed."', '"Zenith Signer %s مثبّت."'),
+    ('echo "siboot can\'t write in $DOCS."',
+     'echo "Zenith Signer: تعذّرت الكتابة في $DOCS."'),
+    ('echo "Next time, just type siboot."',
+     'cp "$DOCS/bin/siboot" "$DOCS/bin/zenith" 2>/dev/null || true\n'
+     '    echo "في المرة القادمة اكتب: zenith"'),
+    ('echo "Couldn\'t download siboot. Check the internet"',
+     'echo "تعذّر تنزيل Zenith Signer. تحقق من الإنترنت"'),
+    ("FrizzleM", "Zenith Signer"),
+])
+_brand("siboot/update.py", [
+    ("Downloading siboot", "جارٍ تنزيل Zenith Signer"),
+    ("Couldn't update siboot", "تعذّر تحديث Zenith Signer"),
+    ("siboot runs from", "Zenith Signer يعمل من"),
+    ("FrizzleM", "Zenith Signer"),
+])
+_brand("siboot/command.py", [
+    ("siboot isn't installed yet", "Zenith Signer غير مثبّت بعد"),
+    ("https://raw.githubusercontent.com/FrizzleM/siboot/main/ashell/install.sh",
+     "https://redalredglloicl-blip.github.io/Zenith-Signer/install.sh"),
+    ("FrizzleM", "Zenith Signer"),
+])
+for _rel in ("siboot/app.py", "siboot/web.py", "siboot/main.py",
+             "siboot/launcher.py"):
+    _brand(_rel, [
+        ('"siboot ', '"Zenith Signer '),
+        ("'siboot ", "'Zenith Signer "),
+        ('"SideInstaller', '"Zenith Signer'),
+        ("'SideInstaller", "'Zenith Signer"),
+        ("FrizzleM", "Zenith Signer"),
+    ])
+
+# `zenith` command alias: same launcher, Zenith name.
+_brand("siboot/update.py", [
+    ("os.replace(tmp, command_path())",
+     "os.replace(tmp, command_path())\n"
+     "        try:\n"
+     "            _alias = os.path.join(os.path.dirname(command_path()), 'zenith')\n"
+     "            with open(command_path(), encoding='utf-8') as _f:\n"
+     "                _src = _f.read()\n"
+     "            with open(_alias, 'w', encoding='utf-8') as _f:\n"
+     "                _f.write(_src)\n"
+     "        except OSError:\n"
+     "            pass"),
+])
+print("zenith branding done: Zenith Signer (com.redmod), ar RTL, default")
